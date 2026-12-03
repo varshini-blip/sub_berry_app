@@ -23,7 +23,7 @@ void main() {
     }
   });
 
-  testWidgets('business plans appear after a verified Basic subscription', (
+  testWidgets('plan picker is hidden after a verified Basic subscription', (
     tester,
   ) async {
     final memberships = StreamController<List<FirestoreDocument>>();
@@ -92,35 +92,18 @@ void main() {
       ),
     ]);
     await tester.pumpAndSettle();
-    expect(find.text('Membership Plans'), findsOneWidget);
+    expect(find.text('Membership Plans'), findsNothing);
+    expect(find.text('Choose your plan'), findsNothing);
     for (final name in ['Starter', 'Silver', 'Gold', 'Platinum', 'Diamond']) {
-      expect(find.text(name), findsOneWidget);
+      expect(find.text(name), findsNothing);
     }
-    for (final price in [99, 149, 199, 299, 399]) {
-      expect(find.text('₹$price / month'), findsOneWidget);
-    }
-    expect(find.text('25% OFF'), findsOneWidget);
-    expect(find.text('Selected plan'), findsNothing);
-    expect(find.text('Spend tracking and loyalty progress'), findsNothing);
-    expect(find.text('Pay ₹199 in-app'), findsOneWidget);
-    await tester.ensureVisible(find.text('Starter'));
-    await tester.tap(find.text('Starter'));
-    await tester.pumpAndSettle();
-    final payButton = find.widgetWithText(FilledButton, 'Pay ₹99 in-app');
-    expect(payButton, findsOneWidget);
-    expect(tester.widget<FilledButton>(payButton).onPressed, isNull);
-    expect(
-      find.descendant(
-        of: find.ancestor(of: find.text('Starter'), matching: find.byType(Card)),
-        matching: find.byIcon(Icons.radio_button_checked),
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('in-app'), findsNothing);
+    expect(find.text('Subscribe'), findsNothing);
     expect(find.text('Monthly Local Plan'), findsNothing);
     expect(find.text('Quarterly Member Plan'), findsNothing);
     expect(find.text('Annual Local Plan'), findsNothing);
     await tester.pump(const Duration(seconds: 16));
-    expect(find.text('Starter'), findsOneWidget);
+    expect(find.text('Membership Plans'), findsNothing);
     expect(find.text('Retry'), findsNothing);
   });
 

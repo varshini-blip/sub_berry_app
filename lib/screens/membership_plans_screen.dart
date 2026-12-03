@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cart_test_membership_plans.dart';
-import '../data/customer_membership_plans.dart';
 import '../data/mock_data.dart';
 import '../design/subberry_theme.dart';
 import '../services/customer_cart_service.dart';
@@ -58,7 +57,6 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
   late List<MembershipPlan> _demoPlans;
   late List<MembershipPlan> _plans;
   String? _selectedPlanId;
-  int _selectedMembershipIndex = 2;
   StreamSubscription<List<FirestoreDocument>>? _planSubscription;
   Business? _businessWithPlans;
   bool _isLoadingPlans = false;
@@ -744,7 +742,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
         _eligibilityResult.status ==
         MembershipEligibilityStatus.activeMembership;
     if (showBasic && isSubscribed) {
-      return _buildPaidMembershipPlans(context);
+      return const SizedBox.shrink();
     }
     final displayedPlans = showBasic
         ? _plans.where((plan) => plan.id == businessBasicPlanRecord.id)
@@ -821,71 +819,6 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
             ),
           const SizedBox(height: 12),
         ],
-      ],
-    );
-  }
-
-  Widget _buildPaidMembershipPlans(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final selected = customerMembershipPlans[_selectedMembershipIndex];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 22),
-        Text('Membership Plans', style: textTheme.titleLarge),
-        const SizedBox(height: 4),
-        Text('Choose your plan', style: textTheme.bodyMedium),
-        const SizedBox(height: 14),
-        for (final (index, plan) in customerMembershipPlans.indexed)
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(
-                color: index == _selectedMembershipIndex
-                    ? SubberryColors.berry
-                    : Theme.of(context).dividerColor,
-                width: index == _selectedMembershipIndex ? 2 : 1,
-              ),
-            ),
-            child: Semantics(
-              selected: index == _selectedMembershipIndex,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => setState(() => _selectedMembershipIndex = index),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            index == _selectedMembershipIndex
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                            color: SubberryColors.berry,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(plan.name, style: textTheme.titleMedium)),
-                          Text('${plan.discount}% OFF', style: textTheme.titleMedium?.copyWith(
-                            color: const Color(0xFF006B43),
-                          )),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text('₹${plan.price} / month', style: textTheme.titleMedium),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        FilledButton(
-          onPressed: null,
-          child: Text('Pay ₹${selected.price} in-app'),
-        ),
       ],
     );
   }
