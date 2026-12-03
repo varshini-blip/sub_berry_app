@@ -1,0 +1,824 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+enum SubscriptionStatus {
+  active,
+  pastDue,
+  pending,
+  expired,
+  cancelled,
+  unknown,
+}
+
+extension SubscriptionStatusLabel on SubscriptionStatus {
+  String get label => switch (this) {
+    SubscriptionStatus.active => 'Active',
+    SubscriptionStatus.pastDue => 'Past due',
+    SubscriptionStatus.pending => 'Pending',
+    SubscriptionStatus.expired => 'Expired',
+    SubscriptionStatus.cancelled => 'Cancelled',
+    SubscriptionStatus.unknown => 'Unknown',
+  };
+}
+
+int? _optionalBusinessAmountInr(Object? value, {bool paise = false}) {
+  if (value is! num || !value.isFinite) return null;
+  return (paise ? value / 100 : value).round();
+}
+
+class BusinessSubscription {
+  const BusinessSubscription({
+    required this.id,
+    required this.customer,
+    required this.business,
+    required this.plan,
+    required this.price,
+    required this.billingPeriod,
+    required this.startDate,
+    required this.renewalDate,
+    required this.status,
+    this.cancellationDate,
+  });
+
+  final String id;
+  final String customer;
+  final String business;
+  final String plan;
+  final int price;
+  final String billingPeriod;
+  final DateTime startDate;
+  final DateTime renewalDate;
+  final SubscriptionStatus status;
+  final DateTime? cancellationDate;
+
+  factory BusinessSubscription.fromFirestore({
+    required String id,
+    required Map<String, dynamic> data,
+  }) {
+    final period = _businessString(data['billingPeriod'], 'Monthly');
+    final startedAt = _businessDate(data['startedAt'] ?? data['createdAt']);
+    final renewalAt = _businessDate(
+      data['renewalAt'] ?? data['renewalDate'] ?? data['expiresAt'],
+    );
+    return BusinessSubscription(
+      id: id,
+      customer: _businessString(
+        data['customerName'] ?? data['displayName'] ?? data['customerId'],
+        'Customer',
+      ),
+      business: _businessString(
+        data['businessName'] ?? data['businessId'],
+        'Business',
+      ),
+      plan: _businessString(data['planName'] ?? data['planId'], 'Membership'),
+      price: _businessAmountInr(
+        data['amountPaise'] ?? data['amount'],
+        paise: data['amountPaise'] != null,
+      ),
+      billingPeriod: period,
+      startDate: startedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      renewalDate: renewalAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      status: _subscriptionStatus(data['subscriptionStatus'] ?? data['status']),
+      cancellationDate: _businessDate(
+        data['cancelledAt'] ?? data['cancellationDate'],
+      ),
+    );
+  }
+
+  BusinessSubscription copyWith({
+    SubscriptionStatus? status,
+    DateTime? renewalDate,
+    DateTime? cancellationDate,
+    bool clearCancellationDate = false,
+  }) => BusinessSubscription(
+    id: id,
+    customer: customer,
+    business: business,
+    plan: plan,
+    price: price,
+    billingPeriod: billingPeriod,
+    startDate: startDate,
+    renewalDate: renewalDate ?? this.renewalDate,
+    status: status ?? this.status,
+    cancellationDate: clearCancellationDate
+        ? null
+        : cancellationDate ?? this.cancellationDate,
+  );
+}
+
+class BusinessMembershipPlan {
+  const BusinessMembershipPlan({
+    this.id = '',
+    required this.name,
+    required this.price,
+    required this.billingPeriod,
+    required this.duration,
+    required this.enabled,
+    this.description = '',
+    this.benefits = const [],
+    this.branches = const [],
+  });
+
+  final String id;
+  final String name;
+  final int price;
+  final String billingPeriod;
+  final String duration;
+  final bool enabled;
+  final String description;
+  final List<String> benefits;
+  final List<String> branches;
+
+  factory BusinessMembershipPlan.fromFirestore({
+    required String id,
+    required Map<String, dynamic> data,
+  }) => BusinessMembershipPlan(
+    id: id,
+    name: _businessString(data['name'], 'Membership plan'),
+    price: _businessAmountInr(
+      data['pricePaise'] ?? data['price'],
+      paise: data['pricePaise'] != null,
+    ),
+    billingPeriod: _businessString(data['billingPeriod'], 'Monthly'),
+    duration: _businessString(data['duration'], 'Not specified'),
+    enabled: data['enabled'] == true,
+    description: _businessString(data['description'], ''),
+    benefits: _businessStringList(data['benefits']),
+    branches: _businessStringList(data['branches']),
+  );
+
+  BusinessMembershipPlan copyWith({
+    String? id,
+    String? name,
+    int? price,
+    String? billingPeriod,
+    String? duration,
+    bool? enabled,
+    String? description,
+    List<String>? benefits,
+    List<String>? branches,
+  }) => BusinessMembershipPlan(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    price: price ?? this.price,
+    billingPeriod: billingPeriod ?? this.billingPeriod,
+    duration: duration ?? this.duration,
+    enabled: enabled ?? this.enabled,
+    description: description ?? this.description,
+    benefits: benefits ?? this.benefits,
+    branches: branches ?? this.branches,
+  );
+}
+
+enum TransactionStatus {
+  successful,
+  pending,
+  failed,
+  partiallyRefunded,
+  refunded,
+  unknown,
+}
+
+extension TransactionStatusLabel on TransactionStatus {
+  String get label => switch (this) {
+    TransactionStatus.successful => 'Successful',
+    TransactionStatus.pending => 'Pending',
+    TransactionStatus.failed => 'Failed',
+    TransactionStatus.partiallyRefunded => 'Partially refunded',
+    TransactionStatus.refunded => 'Refunded',
+    TransactionStatus.unknown => 'Unknown',
+  };
+}
+
+class RefundRecord {
+  const RefundRecord({
+    required this.amount,
+    required this.date,
+    required this.status,
+    required this.reason,
+  });
+
+  final int amount;
+  final DateTime date;
+  final String status;
+  final String reason;
+}
+
+class BusinessTransaction {
+  const BusinessTransaction({
+    required this.id,
+    required this.customer,
+    required this.business,
+    required this.billAmount,
+    required this.discount,
+    required this.amount,
+    required this.paymentMethod,
+    required this.date,
+    required this.status,
+    this.qualifyingSpend,
+    this.purchaseItems = const [],
+    this.refunds = const [],
+  });
+
+  final String id;
+  final String customer;
+  final String business;
+  final int billAmount;
+  final int discount;
+  final int amount;
+  final String paymentMethod;
+  final DateTime date;
+  final TransactionStatus status;
+  final int? qualifyingSpend;
+  final List<String> purchaseItems;
+  final List<RefundRecord> refunds;
+
+  int get netRevenue {
+    if (status == TransactionStatus.refunded) return 0;
+    if (status != TransactionStatus.successful &&
+        status != TransactionStatus.partiallyRefunded) {
+      return 0;
+    }
+    if (status == TransactionStatus.partiallyRefunded && refunds.isEmpty) {
+      return 0;
+    }
+    final refunded = refunds
+        .where(_isCompletedRefund)
+        .fold<int>(0, (total, refund) => total + refund.amount);
+    return (amount - refunded).clamp(0, amount).toInt();
+  }
+
+  int revenueDuring(DateTime start, DateTime endExclusive) {
+    final hasCompletedRefund = refunds.any(_isCompletedRefund);
+    final canIncludeOriginalPayment =
+        status == TransactionStatus.successful ||
+        status == TransactionStatus.partiallyRefunded ||
+        (status == TransactionStatus.refunded && hasCompletedRefund);
+    final paid =
+        canIncludeOriginalPayment &&
+            !date.isBefore(start) &&
+            date.isBefore(endExclusive)
+        ? amount
+        : 0;
+    final refundedDuringPeriod = refunds
+        .where(
+          (refund) =>
+              _isCompletedRefund(refund) &&
+              !refund.date.isBefore(start) &&
+              refund.date.isBefore(endExclusive),
+        )
+        .fold<int>(0, (total, refund) => total + refund.amount);
+    return paid - refundedDuringPeriod;
+  }
+
+  factory BusinessTransaction.fromFirestore({
+    required String id,
+    required Map<String, dynamic> data,
+  }) {
+    final amount = _businessAmountInr(
+      data['finalAmountPaise'] ??
+          data['amountPaise'] ??
+          data['finalAmountInr'] ??
+          data['amountInr'] ??
+          data['amount'],
+      paise: data['finalAmountPaise'] != null || data['amountPaise'] != null,
+    );
+    final discount = _businessAmountInr(
+      data['discountPaise'] ?? data['discountAmountInr'],
+      paise: data['discountPaise'] != null,
+    );
+    final rawRefunds = data['refunds'];
+    final refunds = rawRefunds is Iterable
+        ? rawRefunds
+              .whereType<Map>()
+              .map(
+                (refund) => RefundRecord(
+                  amount: _businessAmountInr(
+                    refund['amountPaise'] ?? refund['amount'],
+                    paise: refund['amountPaise'] != null,
+                  ),
+                  date:
+                      _businessDate(refund['createdAt'] ?? refund['date']) ??
+                      DateTime.fromMillisecondsSinceEpoch(0),
+                  status: _businessString(refund['status'], 'Unknown'),
+                  reason: _businessString(refund['reason'], 'Not provided'),
+                ),
+              )
+              .toList(growable: false)
+        : const <RefundRecord>[];
+    return BusinessTransaction(
+      id: id,
+      customer: _businessString(
+        data['customerName'] ?? data['displayName'] ?? data['customerId'],
+        'Customer',
+      ),
+      business: _businessString(
+        data['businessName'] ?? data['businessId'],
+        'Business',
+      ),
+      billAmount:
+          _optionalBusinessAmountInr(
+            data['billAmountPaise'] ?? data['billAmountInr'],
+            paise: data['billAmountPaise'] != null,
+          ) ??
+          amount + discount,
+      discount: discount,
+      amount: amount,
+      qualifyingSpend: _optionalBusinessAmountInr(
+        data['qualifyingSpendPaise'] ?? data['qualifyingSpendInr'],
+        paise: data['qualifyingSpendPaise'] != null,
+      ),
+      paymentMethod: _businessString(data['paymentMethod'], 'Not recorded'),
+      date:
+          _businessDate(data['createdAt'] ?? data['transactionAt']) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      status: _transactionStatus(data['paymentStatus'] ?? data['status']),
+      purchaseItems: _businessStringList(
+        data['purchaseItems'] ?? data['productNames'],
+      ),
+      refunds: refunds,
+    );
+  }
+
+  BusinessTransaction copyWith({
+    TransactionStatus? status,
+    List<RefundRecord>? refunds,
+  }) => BusinessTransaction(
+    id: id,
+    customer: customer,
+    business: business,
+    billAmount: billAmount,
+    discount: discount,
+    amount: amount,
+    qualifyingSpend: qualifyingSpend,
+    paymentMethod: paymentMethod,
+    date: date,
+    status: status ?? this.status,
+    purchaseItems: purchaseItems,
+    refunds: refunds ?? this.refunds,
+  );
+}
+
+bool _isCompletedRefund(RefundRecord refund) => const {
+  'complete',
+  'completed',
+  'refunded',
+  'success',
+  'successful',
+  'succeeded',
+}.contains(refund.status.toLowerCase());
+
+class LoyaltyTier {
+  const LoyaltyTier({
+    required this.name,
+    required this.description,
+    required this.minimumSpend,
+    required this.discountPercent,
+  });
+
+  final String name;
+  final String description;
+  final int minimumSpend;
+  final int discountPercent;
+
+  LoyaltyTier copyWith({
+    String? name,
+    String? description,
+    int? minimumSpend,
+    int? discountPercent,
+  }) => LoyaltyTier(
+    name: name ?? this.name,
+    description: description ?? this.description,
+    minimumSpend: minimumSpend ?? this.minimumSpend,
+    discountPercent: discountPercent ?? this.discountPercent,
+  );
+}
+
+class LoyaltyMember {
+  const LoyaltyMember({
+    required this.name,
+    required this.currentTier,
+    required this.highestTier,
+    required this.spend,
+    required this.nextTierSpend,
+  });
+
+  final String name;
+  final String currentTier;
+  final String highestTier;
+  final int spend;
+  final int nextTierSpend;
+
+  double get progress =>
+      nextTierSpend <= 0 ? 0 : (spend / nextTierSpend).clamp(0, 1).toDouble();
+}
+
+enum DiscountStatus { active, scheduled, expired, inactive }
+
+extension DiscountStatusLabel on DiscountStatus {
+  String get label => switch (this) {
+    DiscountStatus.active => 'Active',
+    DiscountStatus.scheduled => 'Scheduled',
+    DiscountStatus.expired => 'Expired',
+    DiscountStatus.inactive => 'Inactive',
+  };
+}
+
+class BusinessDiscount {
+  const BusinessDiscount({
+    this.id = '',
+    required this.name,
+    required this.description,
+    required this.isPercentage,
+    required this.value,
+    required this.tiers,
+    required this.products,
+    required this.branches,
+    required this.startsOn,
+    required this.endsOn,
+    required this.usageLimit,
+    required this.redemptions,
+    required this.minimumPurchase,
+    required this.status,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final bool isPercentage;
+  final double value;
+  final List<String> tiers;
+  final List<String> products;
+  final List<String> branches;
+  final DateTime startsOn;
+  final DateTime endsOn;
+  final int usageLimit;
+  final int redemptions;
+  final int minimumPurchase;
+  final DiscountStatus status;
+
+  factory BusinessDiscount.fromFirestore({
+    required String id,
+    required Map<String, dynamic> data,
+  }) {
+    final startsOn = _businessDate(data['startsAt']) ?? DateTime.now();
+    final endsOn = _businessDate(data['endsAt']) ?? startsOn;
+    final rawStatus = _businessString(data['status'], 'inactive').toLowerCase();
+    final status = switch (rawStatus) {
+      'active' => DiscountStatus.active,
+      'scheduled' => DiscountStatus.scheduled,
+      'expired' => DiscountStatus.expired,
+      _ => DiscountStatus.inactive,
+    };
+    return BusinessDiscount(
+      id: id,
+      name: _businessString(data['name'], 'Discount'),
+      description: _businessString(data['description'], ''),
+      isPercentage: data['isPercentage'] == true,
+      value: data['value'] is num ? (data['value'] as num).toDouble() : 0,
+      tiers: _businessStringList(data['tiers']),
+      products: _businessStringList(data['products']),
+      branches: _businessStringList(data['branches']),
+      startsOn: startsOn,
+      endsOn: endsOn,
+      usageLimit: _businessNumber(data['usageLimit']),
+      redemptions: _businessNumber(data['redemptions']),
+      minimumPurchase: _businessNumber(data['minimumPurchaseInr']),
+      status: status,
+    );
+  }
+
+  BusinessDiscount copyWith({
+    String? id,
+    String? name,
+    String? description,
+    bool? isPercentage,
+    double? value,
+    List<String>? tiers,
+    List<String>? products,
+    List<String>? branches,
+    DateTime? startsOn,
+    DateTime? endsOn,
+    int? usageLimit,
+    int? redemptions,
+    int? minimumPurchase,
+    DiscountStatus? status,
+  }) => BusinessDiscount(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    isPercentage: isPercentage ?? this.isPercentage,
+    value: value ?? this.value,
+    tiers: tiers ?? this.tiers,
+    products: products ?? this.products,
+    branches: branches ?? this.branches,
+    startsOn: startsOn ?? this.startsOn,
+    endsOn: endsOn ?? this.endsOn,
+    usageLimit: usageLimit ?? this.usageLimit,
+    redemptions: redemptions ?? this.redemptions,
+    minimumPurchase: minimumPurchase ?? this.minimumPurchase,
+    status: status ?? this.status,
+  );
+}
+
+final demoSubscriptions = <BusinessSubscription>[
+  BusinessSubscription(
+    id: 'SUB-8841',
+    customer: 'Aarav Sharma',
+    business: 'Urban Brew Cafe',
+    plan: 'Gold Monthly',
+    price: 1499,
+    billingPeriod: 'Monthly',
+    startDate: DateTime(2026, 10, 18),
+    renewalDate: DateTime(2026, 11, 18),
+    status: SubscriptionStatus.active,
+  ),
+  BusinessSubscription(
+    id: 'SUB-8838',
+    customer: 'Diya Patel',
+    business: 'FitZone Studios',
+    plan: 'Annual Elite',
+    price: 8999,
+    billingPeriod: 'Yearly',
+    startDate: DateTime(2026, 4, 12),
+    renewalDate: DateTime(2027, 4, 12),
+    status: SubscriptionStatus.active,
+  ),
+  BusinessSubscription(
+    id: 'SUB-8832',
+    customer: 'Kabir Verma',
+    business: 'The Groom Room',
+    plan: 'Premium',
+    price: 2499,
+    billingPeriod: 'Monthly',
+    startDate: DateTime(2026, 11, 10),
+    renewalDate: DateTime(2026, 12, 10),
+    status: SubscriptionStatus.pastDue,
+  ),
+  BusinessSubscription(
+    id: 'SUB-8829',
+    customer: 'Ananya Iyer',
+    business: 'Fresh Basket',
+    plan: 'Family Plus',
+    price: 3999,
+    billingPeriod: 'Quarterly',
+    startDate: DateTime(2026, 9, 1),
+    renewalDate: DateTime(2026, 12, 1),
+    status: SubscriptionStatus.cancelled,
+    cancellationDate: DateTime(2026, 11, 5),
+  ),
+  BusinessSubscription(
+    id: 'SUB-8821',
+    customer: 'Rohan Das',
+    business: 'Urban Brew Cafe',
+    plan: 'Starter Monthly',
+    price: 799,
+    billingPeriod: 'Monthly',
+    startDate: DateTime(2026, 7, 3),
+    renewalDate: DateTime(2026, 10, 3),
+    status: SubscriptionStatus.expired,
+  ),
+];
+
+const demoMembershipPlans = <BusinessMembershipPlan>[
+  BusinessMembershipPlan(
+    name: 'Gold Monthly',
+    price: 1499,
+    billingPeriod: 'Monthly',
+    duration: '1 month',
+    enabled: true,
+  ),
+  BusinessMembershipPlan(
+    name: 'Annual Elite',
+    price: 8999,
+    billingPeriod: 'Yearly',
+    duration: '12 months',
+    enabled: true,
+  ),
+  BusinessMembershipPlan(
+    name: 'Family Plus',
+    price: 3999,
+    billingPeriod: 'Quarterly',
+    duration: '3 months',
+    enabled: true,
+  ),
+];
+
+final demoTransactions = <BusinessTransaction>[
+  BusinessTransaction(
+    id: 'TXN-993184',
+    customer: 'Aarav Sharma',
+    business: 'Urban Brew Cafe',
+    billAmount: 2450,
+    discount: 367,
+    amount: 2083,
+    paymentMethod: 'UPI',
+    date: DateTime(2026, 11, 19),
+    status: TransactionStatus.successful,
+    purchaseItems: ['Coffee subscription renewal', 'Almond croissant'],
+  ),
+  BusinessTransaction(
+    id: 'TXN-993179',
+    customer: 'Diya Patel',
+    business: 'FitZone Studios',
+    billAmount: 5200,
+    discount: 520,
+    amount: 4680,
+    paymentMethod: 'Card',
+    date: DateTime(2026, 11, 19),
+    status: TransactionStatus.pending,
+    purchaseItems: ['Annual Elite membership'],
+  ),
+  BusinessTransaction(
+    id: 'TXN-993166',
+    customer: 'Kabir Verma',
+    business: 'The Groom Room',
+    billAmount: 1800,
+    discount: 270,
+    amount: 1530,
+    paymentMethod: 'Cash',
+    date: DateTime(2026, 11, 18),
+    status: TransactionStatus.refunded,
+    purchaseItems: ['Premium grooming package'],
+    refunds: [
+      RefundRecord(
+        amount: 1530,
+        date: DateTime(2026, 11, 19),
+        status: 'Completed',
+        reason: 'Customer request',
+      ),
+    ],
+  ),
+  BusinessTransaction(
+    id: 'TXN-993102',
+    customer: 'Ananya Iyer',
+    business: 'Fresh Basket',
+    billAmount: 3240,
+    discount: 0,
+    amount: 0,
+    paymentMethod: 'UPI',
+    date: DateTime(2026, 11, 17),
+    status: TransactionStatus.failed,
+    purchaseItems: ['Family Plus membership'],
+  ),
+];
+
+const demoLoyaltyTiers = <LoyaltyTier>[
+  LoyaltyTier(
+    name: 'Starter',
+    description: 'A warm welcome to the programme.',
+    minimumSpend: 0,
+    discountPercent: 5,
+  ),
+  LoyaltyTier(
+    name: 'Silver',
+    description: 'For regular visits and little rituals.',
+    minimumSpend: 5000,
+    discountPercent: 10,
+  ),
+  LoyaltyTier(
+    name: 'Gold',
+    description: 'A little extra for your favourite regulars.',
+    minimumSpend: 15000,
+    discountPercent: 15,
+  ),
+  LoyaltyTier(
+    name: 'Platinum',
+    description: 'Premium perks for devoted members.',
+    minimumSpend: 30000,
+    discountPercent: 20,
+  ),
+  LoyaltyTier(
+    name: 'Diamond',
+    description: 'The very best of the Subberry experience.',
+    minimumSpend: 60000,
+    discountPercent: 25,
+  ),
+];
+
+const demoLoyaltyMembers = <LoyaltyMember>[
+  LoyaltyMember(
+    name: 'Aarav Sharma',
+    currentTier: 'Gold',
+    highestTier: 'Gold',
+    spend: 18400,
+    nextTierSpend: 30000,
+  ),
+  LoyaltyMember(
+    name: 'Diya Patel',
+    currentTier: 'Silver',
+    highestTier: 'Gold',
+    spend: 9600,
+    nextTierSpend: 15000,
+  ),
+  LoyaltyMember(
+    name: 'Kabir Verma',
+    currentTier: 'Starter',
+    highestTier: 'Starter',
+    spend: 2300,
+    nextTierSpend: 5000,
+  ),
+];
+
+final demoDiscounts = <BusinessDiscount>[
+  BusinessDiscount(
+    name: 'Gold member welcome',
+    description: 'A little something for our newest Gold members.',
+    isPercentage: true,
+    value: 15,
+    tiers: ['Gold', 'Platinum', 'Diamond'],
+    products: ['All products'],
+    branches: ['All branches'],
+    startsOn: DateTime(2026, 11, 1),
+    endsOn: DateTime(2026, 12, 31),
+    usageLimit: 500,
+    redemptions: 128,
+    minimumPurchase: 500,
+    status: DiscountStatus.active,
+  ),
+  BusinessDiscount(
+    name: 'Winter berry week',
+    description: 'Seasonal savings on selected favourites.',
+    isPercentage: true,
+    value: 20,
+    tiers: ['Silver', 'Gold', 'Platinum', 'Diamond'],
+    products: ['Seasonal menu'],
+    branches: ['Urban Brew Cafe'],
+    startsOn: DateTime(2026, 12, 1),
+    endsOn: DateTime(2026, 12, 7),
+    usageLimit: 200,
+    redemptions: 0,
+    minimumPurchase: 1000,
+    status: DiscountStatus.scheduled,
+  ),
+  BusinessDiscount(
+    name: 'First visit treat',
+    description: 'A welcome discount for new customers.',
+    isPercentage: false,
+    value: 250,
+    tiers: ['Starter', 'Silver'],
+    products: ['All services'],
+    branches: ['All branches'],
+    startsOn: DateTime(2026, 10, 1),
+    endsOn: DateTime(2026, 10, 31),
+    usageLimit: 300,
+    redemptions: 284,
+    minimumPurchase: 750,
+    status: DiscountStatus.expired,
+  ),
+];
+
+String _businessString(Object? value, String fallback) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : fallback;
+
+int _businessAmountInr(Object? value, {bool paise = false}) {
+  if (value is! num || !value.isFinite) return 0;
+  final amount = paise ? value / 100 : value;
+  return amount.round();
+}
+
+int _businessNumber(Object? value) =>
+    value is num && value.isFinite ? value.round() : 0;
+
+DateTime? _businessDate(Object? value) => switch (value) {
+  Timestamp timestamp => timestamp.toDate(),
+  DateTime date => date,
+  String string => DateTime.tryParse(string),
+  _ => null,
+};
+
+List<String> _businessStringList(Object? value) => value is Iterable
+    ? value
+          .whereType<String>()
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList(growable: false)
+    : const [];
+
+SubscriptionStatus _subscriptionStatus(Object? value) {
+  final normalized = value?.toString().toLowerCase().replaceAll('-', '_');
+  return switch (normalized) {
+    'active' => SubscriptionStatus.active,
+    'past_due' || 'past due' => SubscriptionStatus.pastDue,
+    'pending' || 'payment_pending' => SubscriptionStatus.pending,
+    'expired' => SubscriptionStatus.expired,
+    'cancelled' || 'canceled' => SubscriptionStatus.cancelled,
+    _ => SubscriptionStatus.unknown,
+  };
+}
+
+TransactionStatus _transactionStatus(Object? value) {
+  final normalized = value?.toString().toLowerCase().replaceAll('-', '_');
+  return switch (normalized) {
+    'success' ||
+    'successful' ||
+    'captured' ||
+    'completed' ||
+    'paid' ||
+    'succeeded' => TransactionStatus.successful,
+    'pending' || 'authorized' => TransactionStatus.pending,
+    'failed' || 'cancelled' || 'canceled' => TransactionStatus.failed,
+    'partially_refunded' => TransactionStatus.partiallyRefunded,
+    'refunded' => TransactionStatus.refunded,
+    _ => TransactionStatus.unknown,
+  };
+}

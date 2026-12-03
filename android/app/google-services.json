@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "601300665126",
+    "project_id": "subberry-app",
+    "storage_bucket": "subberry-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:601300665126:android:c74b0529b8b19810c977e7",
+        "android_client_info": {
+          "package_name": "com.subberry.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "601300665126-60go0d8ev2k60qllb7es8p2lf5an6g81.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.subberry.app",
+            "certificate_hash": "09a5a1aff559d6483bdcbf16b1e01b0f34655158"
+          }
+        },
+        {
+          "client_id": "601300665126-ij7efbv03o1jic9tl7bhkgs7b3cb3km4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCwt44kyPWXE85qXZDu1iIWoKJGNsQUlQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "601300665126-ij7efbv03o1jic9tl7bhkgs7b3cb3km4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

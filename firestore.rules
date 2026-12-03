@@ -1,0 +1,316 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verifiedCoreAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'snehithaillandula@gmail.com'
+        && (
+          request.auth.token.email_verified == true
+          || request.auth.token.firebase.sign_in_provider == 'google.com'
+          || request.auth.token.firebase.sign_in_provider == 'apple.com'
+          || request.auth.token.firebase.identities.keys().hasAny(['google.com', 'apple.com'])
+        );
+    }
+
+    function legacyCoreAdmin() {
+      return verifiedCoreAdmin()
+        && !request.auth.token.keys().hasAny(['role', 'isActive']);
+    }
+
+    function hasActiveAdminRole(roles) {
+      return signedIn()
+        && request.auth.token.keys().hasAll(['role', 'isActive'])
+        && request.auth.token.isActive == true
+        && roles.hasAny([request.auth.token.role]);
+    }
+
+    function portalAdmin() {
+      return hasActiveAdminRole(['Super Admin', 'Business Verification Admin', 'Finance Admin', 'Support Admin'])
+        || legacyCoreAdmin();
+    }
+
+    function platformAdmin() {
+      return (signedIn() && request.auth.token.admin == true) || portalAdmin();
+    }
+
+    function superAdmin() {
+      return hasActiveAdminRole(['Super Admin']) || legacyCoreAdmin();
+    }
+
+    function businessMember(businessId) {
+      return signedIn()
+        && request.auth.token.businessId == businessId
+        && request.auth.token.businessRole in ['owner', 'admin', 'manager', 'staff']
+        && operationalBusiness(businessId);
+    }
+
+    function businessManager(businessId) {
+      return businessMember(businessId)
+        && request.auth.token.businessRole in ['owner', 'admin', 'manager'];
+    }
+
+    function publishedBusiness(businessId) {
+      return exists(/databases/$(database)/documents/businesses/$(businessId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.published == true;
+    }
+
+    function operationalBusiness(businessId) {
+      return publishedBusiness(businessId)
+        && (
+          !get(/databases/$(database)/documents/businesses/$(businessId)).data
+            .keys().hasAny(['status'])
+          || get(/databases/$(database)/documents/businesses/$(businessId)).data.status
+            in ['active', 'approved']
+        )
+        && (
+          !get(/databases/$(database)/documents/businesses/$(businessId)).data
+            .keys().hasAny(['verificationStatus'])
+          || get(/databases/$(database)/documents/businesses/$(businessId)).data.verificationStatus
+            in ['approved', 'verified']
+        )
+        && (
+          !get(/databases/$(database)/documents/businesses/$(businessId)).data
+            .keys().hasAny(['approvalStatus'])
+          || get(/databases/$(database)/documents/businesses/$(businessId)).data.approvalStatus
+            in ['approved', 'verified']
+        );
+    }
+
+    match /adminPanelUsers/{userId} {
+      allow get, list: if superAdmin();
+      allow write: if false;
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow read: if superAdmin();
+      allow write: if false;
+    }
+
+    match /system/{docId} {
+      allow read, write: if false;
+    }
+
+    match /businesses/{businessId} {
+      allow read: if resource.data.published == true
+        || businessMember(businessId)
+        || platformAdmin();
+      allow create, update: if businessManager(businessId) || platformAdmin();
+      allow delete: if platformAdmin();
+
+      match /plans/{planId} {
+        allow read: if publishedBusiness(businessId)
+          || businessMember(businessId)
+          || platformAdmin();
+        allow create, update, delete: if businessManager(businessId)
+          || platformAdmin();
+      }
+
+      match /private/{documentId} {
+        allow read, write: if false;
+      }
+
+      match /discounts/{discountId} {
+        allow read: if publishedBusiness(businessId)
+          || businessMember(businessId)
+          || platformAdmin();
+        allow create: if platformAdmin()
+          || (
+            businessManager(businessId)
+            && request.resource.data.get('redemptions', 0) == 0
+          );
+        allow update: if platformAdmin()
+          || (
+            businessManager(businessId)
+            && request.resource.data.get('redemptions', 0)
+              == resource.data.get('redemptions', 0)
+          );
+        allow delete: if businessManager(businessId) || platformAdmin();
+
+        match /redemptions/{customerId} {
+          allow read: if (signedIn() && request.auth.uid == customerId)
+            || businessMember(businessId)
+            || platformAdmin();
+          allow write: if false;
+        }
+      }
+
+      match /redemptionClaims/{claimId} {
+        allow read: if businessMember(businessId) || platformAdmin();
+        allow write: if false;
+      }
+
+      match /customers/{customerId} {
+        allow read: if businessMember(businessId) || platformAdmin();
+        allow write: if false;
+      }
+
+      match /loyaltyMembers/{customerId} {
+        allow read: if (signedIn() && request.auth.uid == customerId)
+          || businessMember(businessId)
+          || platformAdmin();
+        allow write: if false;
+      }
+    }
+
+    match /customers/{customerId} {
+      allow read: if (signedIn() && request.auth.uid == customerId)
+        || platformAdmin();
+      allow create: if signedIn()
+        && request.auth.uid == customerId
+        && request.resource.data.keys().hasOnly([
+          'displayName',
+          'email',
+          'photoUrl',
+          'mobile',
+          'createdAt',
+          'updatedAt',
+          'lastLoginAt'
+        ])
+        && (
+          !request.resource.data.keys().hasAny(['mobile'])
+          || request.resource.data.mobile is string
+        )
+        && (
+          !request.resource.data.keys().hasAny(['lastLoginAt'])
+          || request.resource.data.lastLoginAt == request.time
+        );
+      allow update: if signedIn()
+        && request.auth.uid == customerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoUrl',
+          'mobile',
+          'updatedAt',
+          'lastLoginAt'
+        ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['mobile'])
+          || request.resource.data.mobile is string
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['lastLoginAt'])
+          || request.resource.data.lastLoginAt == request.time
+        )
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+
+      match /redemptions/{redemptionId} {
+        allow read: if (signedIn() && request.auth.uid == customerId)
+          || platformAdmin();
+        allow write: if false;
+      }
+
+      match /devices/{deviceId} {
+        allow read: if signedIn() && request.auth.uid == customerId;
+        allow create, update: if signedIn()
+          && request.auth.uid == customerId
+          && request.resource.data.keys().hasOnly([
+            'registrationId',
+            'platform',
+            'updatedAt'
+          ])
+          && request.resource.data.registrationId == deviceId
+          && request.resource.data.platform in ['android', 'iOS', 'macOS', 'windows', 'linux']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if signedIn() && request.auth.uid == customerId;
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if (signedIn() && request.auth.uid == customerId)
+          || platformAdmin();
+        allow write: if false;
+      }
+
+      match /businessMemberships/{businessId} {
+        allow read: if (signedIn() && request.auth.uid == customerId)
+          || businessMember(businessId)
+          || platformAdmin();
+        allow write: if false;
+      }
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow get: if (signedIn() && request.auth.uid == subscriptionId)
+        || businessMember(resource.data.businessId)
+        || platformAdmin();
+      allow list: if (signedIn()
+          && resource.data.customerId == request.auth.uid)
+        || businessMember(resource.data.businessId)
+        || platformAdmin();
+      allow write: if false;
+
+      match /paymentAttempts/{attemptId} {
+        allow read: if (signedIn()
+            && (request.auth.uid == subscriptionId
+              || get(/databases/$(database)/documents/subscriptions/$(subscriptionId)).data.customerId == request.auth.uid))
+          || platformAdmin();
+        allow write: if false;
+      }
+
+      match /paymentHistory/{paymentId} {
+        allow read: if (signedIn()
+            && request.auth.uid == get(
+              /databases/$(database)/documents/subscriptions/$(subscriptionId)
+            ).data.customerId)
+          || businessMember(get(
+            /databases/$(database)/documents/subscriptions/$(subscriptionId)
+          ).data.businessId)
+          || platformAdmin();
+        allow write: if false;
+      }
+
+      match /subscriptionHistory/{historyId} {
+        allow read: if (signedIn()
+            && request.auth.uid == get(
+              /databases/$(database)/documents/subscriptions/$(subscriptionId)
+            ).data.customerId)
+          || platformAdmin();
+        allow write: if false;
+      }
+    }
+
+    match /businesses/{businessId}/subscriptions/{customerId} {
+      allow read: if (signedIn() && request.auth.uid == customerId)
+        || businessMember(businessId)
+        || platformAdmin();
+      allow write: if false;
+
+      match /paymentHistory/{paymentId} {
+        allow read: if (signedIn() && request.auth.uid == customerId)
+          || businessMember(businessId)
+          || platformAdmin();
+        allow write: if false;
+      }
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if (signedIn()
+          && resource.data.customerId == request.auth.uid)
+        || businessMember(resource.data.businessId)
+        || platformAdmin();
+      allow write: if false;
+    }
+
+    match /paymentReceipts/{paymentId} {
+      allow read: if platformAdmin();
+      allow write: if false;
+    }
+
+    match /businessUsers/{businessUserId} {
+      allow read: if platformAdmin();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
