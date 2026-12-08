@@ -634,10 +634,17 @@ async function viewBusinessKycDocument(request) {
   if (!record.path.startsWith(expectedPrefix)) {
     throw new HttpsError("permission-denied", "This document cannot be opened.");
   }
+  const extension = {
+    "application/pdf": "pdf",
+    "image/jpeg": "jpg",
+    "image/png": "png",
+  }[record.contentType] ?? "file";
   const [url] = await getStorage().bucket().file(record.path).getSignedUrl({
     version: "v4",
     action: "read",
     expires: Date.now() + 5 * 60 * 1000,
+    responseType: record.contentType,
+    responseDisposition: `inline; filename="${kind}.${extension}"`,
   });
   return {url};
 }
