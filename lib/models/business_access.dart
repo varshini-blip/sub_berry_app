@@ -16,6 +16,7 @@ class BusinessWorkspaceResolution {
     this.business = const {},
     this.message,
     this.registrationPan,
+    this.kycDetails = const {},
   });
 
   final BusinessWorkspaceStatus status;
@@ -23,6 +24,10 @@ class BusinessWorkspaceResolution {
   final Map<String, dynamic> business;
   final String? message;
   final String? registrationPan;
+
+  /// Private KYC form values returned only for the approved business owner.
+  /// This intentionally excludes document files.
+  final Map<String, String> kycDetails;
 
   bool get isTrustedBusinessAccount =>
       businessId != null &&
@@ -72,6 +77,35 @@ class BusinessWorkspaceResolution {
     final businessId = businessIdValue is String ? businessIdValue : null;
     final messageValue = response['message'];
     final registrationPan = response['registrationPan'];
+    final kycDetailsValue = response['kycDetails'];
+    if (kycDetailsValue != null && kycDetailsValue is! Map) {
+      throw const FormatException(
+        'The saved KYC details in the workspace response were invalid.',
+      );
+    }
+    const supportedKycFields = {
+      'username',
+      'email',
+      'mobile',
+      'line1',
+      'line2',
+      'city',
+      'state',
+      'pincode',
+      'bankName',
+      'accountNumber',
+      'ifsc',
+      'merchantId',
+      'upiId',
+    };
+    final kycDetails = <String, String>{
+      if (status == BusinessWorkspaceStatus.approved && kycDetailsValue is Map)
+        for (final entry in kycDetailsValue.entries)
+          if (entry.key is String &&
+              supportedKycFields.contains(entry.key) &&
+              entry.value is String)
+            entry.key: entry.value,
+    };
     return BusinessWorkspaceResolution(
       status: status,
       businessId: businessId,
@@ -82,6 +116,7 @@ class BusinessWorkspaceResolution {
               registrationPan is String
           ? registrationPan
           : null,
+      kycDetails: kycDetails,
     );
   }
 }

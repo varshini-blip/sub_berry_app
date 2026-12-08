@@ -196,6 +196,11 @@ void main() {
       expect(find.text('KYC Verification'), findsOneWidget);
       expect(kyc.registration?['businessRegistrationId'], 'REG-12345');
       expect(kyc.registration?['pan'], 'ABCDE1234F');
+      expect(kyc.initialDetails['line1'], 'Market Street');
+      expect(kyc.initialDetails['city'], 'Hyderabad');
+      expect(kyc.initialDetails['bankName'], 'Fixture Bank');
+      expect(kyc.initialDetails['accountNumber'], '00123456789');
+      expect(kyc.initialDetails['merchantId'], 'merchant-123');
       expect(auth.submittedCategory, isNull);
       final navigator = Navigator.of(tester.element(kycFinder));
       final result = await kyc.onSubmit(
@@ -2088,6 +2093,21 @@ class _FakeBusinessWorkspaceAuthGateway extends _FakeAuthGateway
               'contactEmail': 'owner@example.com',
               'phone': '+91 9876543210',
               'registeredAddress': 'Registered address, Hyderabad',
+            }
+          : const {},
+      kycDetails: approved
+          ? const {
+              'username': 'Subberry',
+              'line1': 'Market Street',
+              'line2': 'Near Metro',
+              'city': 'Hyderabad',
+              'state': 'Telangana',
+              'pincode': '500001',
+              'bankName': 'Fixture Bank',
+              'accountNumber': '00123456789',
+              'ifsc': 'ABCD0123456',
+              'merchantId': 'merchant-123',
+              'upiId': 'fixture@upi',
             }
           : const {},
     );

@@ -241,6 +241,41 @@ function publicBusinessData(data, application = {}) {
   };
 }
 
+function savedOwnerKycDetails(kyc = {}, bankDetails = {}) {
+  const details = kyc?.kycDetails;
+  const address = details?.address;
+  const values = {
+    username: details?.username,
+    email: details?.email,
+    mobile: details?.mobile,
+    line1: address?.line1,
+    line2: address?.line2,
+    city: address?.city,
+    state: address?.state,
+    pincode: address?.pincode,
+    bankName: bankDetails?.bankName,
+    accountNumber: bankDetails?.accountNumber,
+    ifsc: bankDetails?.ifsc,
+    merchantId: bankDetails?.merchantId,
+    upiId: bankDetails?.upiId,
+  };
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => typeof value === "string"),
+  );
+}
+
+function registrationDetailsWithFallback(application = {}, savedDetails = {}) {
+  const values = {...application};
+  for (const field of ["ownerName", "registeredAddress", "gstin", "pan"]) {
+    // A deliberately blank value is still a saved value. Only use the legacy
+    // record when the newer private application never stored this field.
+    if (!Object.hasOwn(values, field) && typeof savedDetails?.[field] === "string") {
+      values[field] = savedDetails[field];
+    }
+  }
+  return values;
+}
+
 function workspaceResponse(
   status,
   businessId,
@@ -248,10 +283,12 @@ function workspaceResponse(
   message,
   application,
   owner,
+  kycDetails,
 ) {
   const canReadPan = status === "approved" && owner?.role === "owner" &&
     owner.uid && business?.ownerUid === owner.uid &&
-    application?.ownerUid === owner.uid && application.businessId === businessId;
+    (application?.ownerUid == null || application.ownerUid === owner.uid) &&
+    (application?.businessId == null || application.businessId === businessId);
   const savedPan = canReadPan ? application.pan : null;
   const registrationPan = typeof savedPan === "string" ? savedPan.trim().toUpperCase() : "";
   return {
@@ -262,6 +299,9 @@ function workspaceResponse(
       : {}),
     ...(message ? {message} : {}),
     ...(PAN_PATTERN.test(registrationPan) ? {registrationPan} : {}),
+    ...(canReadPan && Object.keys(kycDetails ?? {}).length > 0
+      ? {kycDetails}
+      : {}),
   };
 }
 
@@ -507,13 +547,33 @@ async function resolveBusinessWorkspace(request) {
       businessRole: owner.role,
     });
   }
+  let kycDetails;
+  let ownerRegistration = application;
+  const isConfirmedOwner = owner.role === "owner" &&
+    business.ownerUid === uid;
+  if (isConfirmedOwner) {
+    const [kycSnapshot, bankSnapshot, detailsSnapshot] = await Promise.all([
+      db.collection("business kyc").doc(owner.businessId).get(),
+      db.collection("bankdetails").doc(owner.businessId).get(),
+      db.collection(businessDetailsCollection).doc(owner.businessId).get(),
+    ]);
+    ownerRegistration = registrationDetailsWithFallback(
+      application,
+      detailsSnapshot.exists ? detailsSnapshot.data() : {},
+    );
+    kycDetails = savedOwnerKycDetails(
+      kycSnapshot.exists ? kycSnapshot.data() : {},
+      bankSnapshot.exists ? bankSnapshot.data() : {},
+    );
+  }
   return workspaceResponse(
     "approved",
     owner.businessId,
     business,
     undefined,
-    application,
+    ownerRegistration,
     {uid, role: owner.role},
+    kycDetails,
   );
 }
 
@@ -891,6 +951,8 @@ module.exports = {
   businessReviewStatus,
   parseBusinessRegistration,
   parseKycDetails,
+  savedOwnerKycDetails,
+  registrationDetailsWithFallback,
   publicBusinessData,
   workspaceResponse,
 };

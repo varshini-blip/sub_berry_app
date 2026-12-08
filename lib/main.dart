@@ -315,6 +315,8 @@ class _AppFlowState extends State<AppFlow> {
       bool isApproved(BusinessWorkspaceResolution? resolution) =>
           resolution?.businessId == businessId &&
           resolution?.status == BusinessWorkspaceStatus.approved;
+      bool hasSavedKycDetails(BusinessWorkspaceResolution? resolution) =>
+          resolution?.kycDetails.isNotEmpty ?? false;
 
       Future<BusinessWorkspaceResolution>? pendingWorkspace;
 
@@ -324,6 +326,7 @@ class _AppFlowState extends State<AppFlow> {
             status: resolution.status,
             businessId: resolution.businessId,
             registrationPan: resolution.registrationPan,
+            kycDetails: resolution.kycDetails,
             business: {
               ...resolution.business,
               for (final key in [
@@ -363,7 +366,10 @@ class _AppFlowState extends State<AppFlow> {
       final result = await Navigator.of(context)
           .push<BusinessWorkspaceResolution>(
             MaterialPageRoute(
-              builder: (_) => isApproved(cached)
+              // Refresh an older in-memory workspace result that predates the
+              // owner-only KYC response. This prevents the editor from opening
+              // with blank address and bank fields after an app/backend update.
+              builder: (_) => isApproved(cached) && hasSavedKycDetails(cached)
                   ? editor(cached!)
                   : FutureBuilder<BusinessWorkspaceResolution>(
                       future: pendingWorkspace ??= _refreshBusinessWorkspace(),
@@ -1171,7 +1177,9 @@ class _AppFlowState extends State<AppFlow> {
         unregisterCustomerNotifications: false,
         returnToBusinessLogin: returnToBusinessLogin,
       );
-      if (mounted && !returnToBusinessLogin && _stage == _AppStage.loginSelection) {
+      if (mounted &&
+          !returnToBusinessLogin &&
+          _stage == _AppStage.loginSelection) {
         _startLogin(_LoginIntent.customer);
       }
     } finally {
