@@ -32,6 +32,7 @@ exports.businessDetails = businessOnboarding.businessDetails;
 exports.saveBusinessDetailsDraft = businessOnboarding.saveBusinessDetailsDraft;
 exports.resolveBusinessWorkspace =
   businessOnboarding.resolveBusinessWorkspace;
+exports.viewBusinessKycDocument = businessOnboarding.viewBusinessKycDocument;
 exports.registerBusinessApplication =
   businessOnboarding.registerBusinessApplication;
 exports.reviewBusinessApplication =

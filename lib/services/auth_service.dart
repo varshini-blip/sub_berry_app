@@ -238,6 +238,24 @@ class FirebaseAuthService
     }
   }
 
+  Future<Uri> viewBusinessKycDocument({
+    required String businessId,
+    required BusinessKycKind kind,
+  }) async {
+    final response = await _callBusinessFunctionData(
+      'viewBusinessKycDocument',
+      data: {'businessId': businessId, 'kind': kind.key},
+    );
+    final url = response is Map ? response['url'] : null;
+    final uri = url is String ? Uri.tryParse(url) : null;
+    if (uri == null || uri.scheme != 'https') {
+      throw const AuthServiceException(
+        'Could not open the submitted document. Please try again.',
+      );
+    }
+    return uri;
+  }
+
   @override
   Future<bool> canReviewBusinessApplications() async {
     final user = (await _initializedAuth).currentUser;
@@ -348,9 +366,8 @@ class FirebaseAuthService
     final auth = await _initializedAuth;
     final user = auth.currentUser;
     if (user == null) return null;
-    final registrations = FirebaseFirestore.instanceFor(
-      app: auth.app,
-    ).collection('business register');
+    final registrations = FirebaseFirestore.instanceFor(app: auth.app)
+        .collection('business register');
     final reference = registrations.doc(businessId);
     final username = user.displayName?.trim();
     final email = user.email;

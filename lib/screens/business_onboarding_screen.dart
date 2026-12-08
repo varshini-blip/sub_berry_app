@@ -24,6 +24,7 @@ class BusinessOnboardingScreen extends StatefulWidget {
     required this.onApproved,
     required this.onSignOut,
     this.onSaveDetails,
+    this.onViewDocument,
     this.watchApproval = false,
     this.initialBusinessPhone,
     this.initialBusinessName,
@@ -38,6 +39,7 @@ class BusinessOnboardingScreen extends StatefulWidget {
   final Future<void> Function() onApproved;
   final VoidCallback onSignOut;
   final Future<void> Function(Map<String, String>)? onSaveDetails;
+  final Future<Uri> Function(BusinessKycKind kind)? onViewDocument;
   final bool watchApproval;
   final String? initialBusinessPhone;
   final String? initialBusinessName;
@@ -264,6 +266,7 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
               registration: values,
               gstRequired: values['gstin']!.isNotEmpty,
               initialDocuments: _resolution.kycDocuments,
+              onViewDocument: widget.onViewDocument,
               initialDetails: {
                 ..._resolution.kycDetails,
                 // Keep the KYC contact information in sync with any edits made

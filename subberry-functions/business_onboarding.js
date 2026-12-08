@@ -2,6 +2,7 @@ const {randomUUID} = require("node:crypto");
 const {getApps, initializeApp} = require("firebase-admin/app");
 const {getAuth} = require("firebase-admin/auth");
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
+const {getStorage} = require("firebase-admin/storage");
 const {HttpsError, onCall} = require("firebase-functions/v2/https");
 const {validateKycDocuments, saveKycDocuments} = require("./business_kyc");
 
@@ -602,6 +603,45 @@ async function resolveBusinessWorkspace(request) {
   );
 }
 
+async function viewBusinessKycDocument(request) {
+  const uid = requireUid(request);
+  const businessId = request.data?.businessId;
+  const kind = request.data?.kind;
+  const supportedKinds = new Set(["pan", "gst", "registration", "ownerIdentity"]);
+  if (typeof businessId !== "string" || !businessId.trim() ||
+      typeof kind !== "string" || !supportedKinds.has(kind)) {
+    throw new HttpsError("invalid-argument", "Choose a valid business document.");
+  }
+
+  const userRecord = await auth.getUser(uid);
+  const owner = await findOwnerBusiness(uid, userRecord);
+  if (owner.status !== "mapped" || owner.role !== "owner" ||
+      owner.businessId !== businessId) {
+    throw new HttpsError("permission-denied", "Only the verified business owner can view this document.");
+  }
+  const businessSnapshot = await db.collection("businesses").doc(businessId).get();
+  if (!businessSnapshot.exists || businessSnapshot.get("ownerUid") !== uid) {
+    throw new HttpsError("permission-denied", "This business document is unavailable.");
+  }
+  const kycSnapshot = await db.collection("business kyc").doc(businessId).get();
+  const record = kycSnapshot.get("kycDocuments")?.find((document) =>
+    document?.kind === kind && typeof document.path === "string",
+  );
+  if (!record) {
+    throw new HttpsError("not-found", "The submitted document was not found.");
+  }
+  const expectedPrefix = `business-kyc/${encodeURIComponent(uid)}/`;
+  if (!record.path.startsWith(expectedPrefix)) {
+    throw new HttpsError("permission-denied", "This document cannot be opened.");
+  }
+  const [url] = await getStorage().bucket().file(record.path).getSignedUrl({
+    version: "v4",
+    action: "read",
+    expires: Date.now() + 5 * 60 * 1000,
+  });
+  return {url};
+}
+
 async function registerBusinessApplication(request) {
   const uid = requireUid(request);
   const registration = parseBusinessRegistration(request.data);
@@ -958,6 +998,10 @@ module.exports = {
   resolveBusinessWorkspace: onCall(
     {region: "us-central1"},
     resolveBusinessWorkspace,
+  ),
+  viewBusinessKycDocument: onCall(
+    {region: "us-central1"},
+    viewBusinessKycDocument,
   ),
   registerBusinessApplication: onCall(
     {region: "us-central1", memory: "512MiB", concurrency: 2},

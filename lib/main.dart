@@ -345,6 +345,12 @@ class _AppFlowState extends State<AppFlow> {
           onRefresh: _refreshBusinessWorkspace,
           onApproved: _openApprovedBusinessWorkspace,
           onSignOut: () => unawaited(_signOut()),
+          onViewDocument: auth is FirebaseAuthService
+              ? (kind) => auth.viewBusinessKycDocument(
+                  businessId: businessId,
+                  kind: kind,
+                )
+              : null,
           onSubmit: (values, documents, details) =>
               gateway.submitBusinessRegistration(
                 businessName: values['businessName']!,

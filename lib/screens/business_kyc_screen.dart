@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../design/subberry_theme.dart';
 import '../models/business_access.dart';
@@ -14,6 +15,7 @@ class BusinessKycScreen extends StatefulWidget {
     required this.onSubmit,
     this.initialDetails = const {},
     this.initialDocuments = const {},
+    this.onViewDocument,
     this.registration,
     this.pickFile = _pickKycFile,
   });
@@ -21,6 +23,7 @@ class BusinessKycScreen extends StatefulWidget {
   final bool gstRequired;
   final Map<String, String> initialDetails;
   final Map<BusinessKycKind, BusinessKycDocumentInfo> initialDocuments;
+  final Future<Uri> Function(BusinessKycKind kind)? onViewDocument;
   final Map<String, String>? registration;
   final Future<BusinessWorkspaceResolution> Function(
     Map<BusinessKycKind, BusinessKycDocument> documents,
@@ -80,6 +83,7 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
   bool _picking = false;
   bool _reviewing = false;
   bool _submitting = false;
+  bool _viewing = false;
   String? _submitError;
 
   @override
@@ -170,6 +174,31 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
       if (mounted) setState(() => _errors[kind] = 'Could not read this file.');
     } finally {
       if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _view(BusinessKycKind kind) async {
+    final viewDocument = widget.onViewDocument;
+    if (_viewing || viewDocument == null) return;
+    setState(() => _viewing = true);
+    try {
+      final uri = await viewDocument(kind);
+      if (!await launchUrl(uri, mode: LaunchMode.inAppBrowserView)) {
+        throw const FormatException('Could not open the submitted document.');
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is AuthServiceException
+                ? error.message
+                : 'Could not open the submitted document. Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _viewing = false);
     }
   }
 
@@ -331,7 +360,7 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
     final theme = Theme.of(context);
     final document = _documents[kind];
     final existingDocument = widget.initialDocuments[kind];
-    final disabled = _picking || _submitting;
+    final disabled = _picking || _submitting || _viewing;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
@@ -366,6 +395,11 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
                     ],
                   ),
                 ),
+                if (existingDocument != null && widget.onViewDocument != null)
+                  TextButton(
+                    onPressed: disabled ? null : () => _view(kind),
+                    child: const Text('View'),
+                  ),
                 TextButton(
                   onPressed: disabled ? null : () => _pick(kind),
                   child: Text(
