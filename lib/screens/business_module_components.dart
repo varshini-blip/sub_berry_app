@@ -56,30 +56,19 @@ class BusinessPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             if (onBack != null) BackButton(onPressed: onBack),
-            Expanded(
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
+            Expanded(child: Text(title, style: textTheme.headlineMedium)),
             ...actions,
           ],
         ),
-        const SizedBox(height: 5),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            color: SubberryColors.muted,
-            fontSize: 12,
-            height: 1.4,
-          ),
-        ),
+        const SizedBox(height: 4),
+        Text(subtitle, style: textTheme.bodyMedium),
       ],
     );
   }
@@ -115,11 +104,7 @@ class BusinessMetricGrid extends StatelessWidget {
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 103),
                   padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    color: SubberryColors.paper,
-                    borderRadius: BorderRadius.circular(17),
-                    border: Border.all(color: SubberryColors.line),
-                  ),
+                  decoration: SubberryStyles.card,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

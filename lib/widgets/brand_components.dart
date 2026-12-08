@@ -397,17 +397,7 @@ class FeaturedBusinessCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(21),
         child: Container(
-          decoration: BoxDecoration(
-            color: SubberryColors.paper,
-            borderRadius: BorderRadius.circular(21),
-            boxShadow: [
-              BoxShadow(
-                color: SubberryColors.ink.withValues(alpha: .06),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
+          decoration: SubberryStyles.card,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -628,10 +618,7 @@ class BusinessFeedCard extends StatelessWidget {
     return Material(
       color: SubberryColors.paper,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: SubberryColors.line),
-      ),
+      shape: SubberryStyles.cardShape,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -642,7 +629,7 @@ class BusinessFeedCard extends StatelessWidget {
                 Tooltip(
                   message: offerLabel,
                   child: Container(
-                    color: SubberryColors.surface,
+                    color: SubberryColors.selection,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 7,
@@ -652,7 +639,7 @@ class BusinessFeedCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: SubberryColors.ink,
+                        color: SubberryColors.action,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
@@ -660,7 +647,7 @@ class BusinessFeedCard extends StatelessWidget {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
                 child: Row(
                   children: [
                     BusinessPhoto(
@@ -678,12 +665,7 @@ class BusinessFeedCard extends StatelessWidget {
                             business.name,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: SubberryColors.ink,
-                              fontSize: 17,
-                              height: 1.15,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 3),
                           Text(business.category, style: metadataStyle),
@@ -695,12 +677,27 @@ class BusinessFeedCard extends StatelessWidget {
                               style: metadataStyle,
                             ),
                           if (rating > 0 || price != null)
-                            Text(
-                              [
-                                if (rating > 0) '★ ${business.rating}',
-                                if (price != null) 'From $price',
-                              ].join(' · '),
-                              style: metadataStyle,
+                            Wrap(
+                              spacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (rating > 0)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        color: SubberryColors.action,
+                                        semanticLabel: 'Rating',
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(business.rating, style: metadataStyle),
+                                    ],
+                                  ),
+                                if (price != null)
+                                  Text('From $price', style: metadataStyle),
+                              ],
                             ),
                           const SizedBox(height: 3),
                           Text(
@@ -722,7 +719,7 @@ class BusinessFeedCard extends StatelessWidget {
           ),
           if (onChoosePlan != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 9),
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: FilledButton(
@@ -737,7 +734,9 @@ class BusinessFeedCard extends StatelessWidget {
                     minimumSize: const Size(0, 36),
                     visualDensity: VisualDensity.standard,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(
+                        SubberryStyles.controlRadius,
+                      ),
                     ),
                   ),
                   child: Text(
@@ -904,33 +903,28 @@ class SubberryNavigationBar extends StatelessWidget {
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
-  static const labelFontSize = 9.0;
+  static const labelFontSize = 10.0;
 
   static const _items = [
-    (Icons.home_rounded, 'Home'),
-    (Icons.search_rounded, 'Search'),
-    (Icons.card_membership_rounded, 'Subscriptions'),
-    (Icons.receipt_long_rounded, 'Transactions'),
-    (Icons.person_rounded, 'Profile'),
+    (Icons.home_outlined, Icons.home_rounded, 'Home'),
+    (Icons.search_rounded, Icons.search_rounded, 'Search'),
+    (
+      Icons.card_membership_outlined,
+      Icons.card_membership_rounded,
+      'Subscriptions',
+    ),
+    (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Transactions'),
+    (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: SubberryColors.paper,
-        boxShadow: [
-          BoxShadow(
-            color: SubberryColors.ink.withValues(alpha: .07),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
+    return DecoratedBox(
+      decoration: SubberryStyles.bottomBar,
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
+        child: Material(
+          type: MaterialType.transparency,
           child: Row(
             children: List.generate(_items.length, (index) {
               final selected = index == selectedIndex;
@@ -939,43 +933,51 @@ class SubberryNavigationBar extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   selected: selected,
-                  label: item.$2,
+                  label: item.$3,
+                  onTap: () => onSelected(index),
                   child: InkWell(
                     onTap: () => onSelected(index),
-                    borderRadius: BorderRadius.circular(16),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? SubberryColors.selection
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                    excludeFromSemantics: true,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 9, 2, 10),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            item.$1,
-                            size: 21,
-                            color: selected
-                                ? SubberryColors.action
-                                : SubberryColors.muted,
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            width: 48,
+                            height: 29,
+                            decoration: ShapeDecoration(
+                              color: selected
+                                  ? SubberryColors.selection
+                                  : Colors.transparent,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Icon(
+                              selected ? item.$2 : item.$1,
+                              size: 22,
+                              color: selected
+                                  ? SubberryColors.action
+                                  : SubberryColors.muted,
+                            ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            item.$2,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: SubberryColors.ink,
-                              fontSize: labelFontSize,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                          const SizedBox(height: 4),
+                          ExcludeSemantics(
+                            child: Text(
+                              item.$3,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: selected
+                                    ? SubberryColors.action
+                                    : SubberryColors.muted,
+                                fontSize: labelFontSize,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],

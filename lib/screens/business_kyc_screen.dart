@@ -122,7 +122,6 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
       enabled: !_submitting,
       decoration: InputDecoration(
         labelText: field.value,
-        filled: false,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 14,
@@ -321,11 +320,6 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
     final disabled = _picking || _submitting;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(10),
-      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
         child: Column(
@@ -389,7 +383,7 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_submitting,
     child: Scaffold(
-      backgroundColor: SubberryColors.paper,
+      backgroundColor: SubberryColors.canvas,
       appBar: AppBar(title: const Text('KYC Verification')),
       body: SafeArea(
         child: SingleChildScrollView(

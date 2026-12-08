@@ -759,9 +759,11 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Widget _businessPage(BuildContext context) {
     final theme = Theme.of(context);
-    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(10));
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(SubberryStyles.controlRadius),
+    );
     return Scaffold(
-      backgroundColor: SubberryColors.paper,
+      backgroundColor: SubberryColors.canvas,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
@@ -1105,7 +1107,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
         ),
       ),
-      if (!_isBusinessRegistration) ...[
+      if (!widget.business) ...[
         const SizedBox(height: 19),
         Row(
           children: [

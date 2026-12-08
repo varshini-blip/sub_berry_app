@@ -138,18 +138,26 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
             onSwitchToCustomer: _ignoreModeSwitch,
             onBack: widget.onBack,
           ),
-          const SizedBox(height: 17),
-          _detail('Business name', _details['name']),
-          _detail('Business category', _details['category']),
-          _detail('Description', _details['about']),
-          _detail('Hyderabad branch address', _details['address']),
-          _detail('Business logo / image URL', _details['imageUrl']),
-          _detail('Contact phone', _details['phone']),
-          _detail('Contact email', _details['contactEmail']),
-          _detail('Hours · Monday to Friday', openingHours['Mon – Fri']),
-          _detail('Hours · Saturday', openingHours['Saturday']),
-          _detail('Hours · Sunday', openingHours['Sunday']),
-          const SizedBox(height: 8),
+          const SizedBox(height: 18),
+          _detailGroup([
+            _detail('Business name', _details['name']),
+            _detail('Business category', _details['category']),
+            _detail('Description', _details['about']),
+            _detail('Hyderabad branch address', _details['address']),
+            _detail('Business logo / image URL', _details['imageUrl']),
+          ]),
+          const SizedBox(height: 12),
+          _detailGroup([
+            _detail('Contact phone', _details['phone']),
+            _detail('Contact email', _details['contactEmail']),
+          ]),
+          const SizedBox(height: 12),
+          _detailGroup([
+            _detail('Hours · Monday to Friday', openingHours['Mon – Fri']),
+            _detail('Hours · Saturday', openingHours['Saturday']),
+            _detail('Hours · Sunday', openingHours['Sunday']),
+          ]),
+          const SizedBox(height: 12),
           const ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.location_city_rounded),
@@ -171,11 +179,25 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
     );
   }
 
+  Widget _detailGroup(List<Widget> details) => Container(
+    decoration: SubberryStyles.card,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, detail) in details.indexed) ...[
+          if (index > 0) const Divider(height: 1),
+          detail,
+        ],
+      ],
+    ),
+  );
+
   Widget _detail(String label, Object? value) {
     final text = value?.toString().trim() ?? '';
     final theme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

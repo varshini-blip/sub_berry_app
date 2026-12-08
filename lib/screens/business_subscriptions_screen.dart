@@ -350,7 +350,12 @@ class _BusinessSubscriptionsScreenState
 
   Widget _buildPlansPage(BuildContext context) => SingleChildScrollView(
     physics: const BouncingScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+    padding: const EdgeInsets.fromLTRB(
+      SubberryStyles.pageInset,
+      16,
+      SubberryStyles.pageInset,
+      24,
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -369,6 +374,9 @@ class _BusinessSubscriptionsScreenState
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton(
                   onPressed: _showPlansTracking,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
                   child: const Text(
                     'Plans tracking',
                     textAlign: TextAlign.center,
@@ -385,6 +393,9 @@ class _BusinessSubscriptionsScreenState
                   alignment: Alignment.centerRight,
                   child: FilledButton(
                     onPressed: _showCreateMembership,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
                     child: const Text(
                       'Create membership',
                       textAlign: TextAlign.center,
@@ -794,15 +805,21 @@ class _MemberTotal extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final total = count;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: const BoxDecoration(
+        color: _membershipMint,
+        borderRadius: BorderRadius.all(
+          Radius.circular(SubberryStyles.cardRadius),
+        ),
+      ),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Total Members', style: textTheme.titleMedium),
+                Text('Total Members', style: textTheme.labelLarge),
                 const SizedBox(height: 4),
                 Text(
                   total == null
@@ -1388,7 +1405,7 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: Scaffold(
-      backgroundColor: SubberryColors.paper,
+      backgroundColor: SubberryColors.canvas,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
@@ -1416,164 +1433,168 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
   );
 
   Widget _buildForm() => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    padding: const EdgeInsets.fromLTRB(
+      SubberryStyles.pageInset,
+      10,
+      SubberryStyles.pageInset,
+      24,
+    ),
     child: Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _sectionTitle('Membership details'),
-          const SizedBox(height: 14),
-          _labelledField(
-            'Membership name',
-            TextFormField(
-              key: const ValueKey('Membership Name'),
-              controller: _name,
-              enabled: !_saving,
-              decoration: _fieldDecoration('Enter membership name'),
-              maxLength: 120,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              validator: (value) => (value ?? '').trim().isEmpty
-                  ? 'Enter a membership name.'
-                  : null,
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (_editingLegacy)
-            _legacyPurchaseFields()
-          else ...[
-            _fieldPair(
-              _labelledField(
-                'Base price (₹)',
-                _termField(_basePrice, 'Base Price (₹)', money: true),
-              ),
-              _labelledField(
-                'Validity',
-                _durationInputs(
-                  _validity,
-                  'Validity duration',
-                  'Validity unit',
-                  _validityUnit,
-                  (unit) => setState(() => _validityUnit = unit),
-                  units: const [
-                    MembershipDurationUnit.months,
-                    MembershipDurationUnit.years,
-                  ],
-                ),
-                help: _terms?.validity.unit == MembershipDurationUnit.days
-                    ? 'Previously ${_durationLabel(_terms!.validity)}. Enter a duration in months or years.'
+          _formSection([
+            _sectionTitle('Membership details', Icons.card_membership_outlined),
+            const SizedBox(height: 14),
+            _labelledField(
+              'Membership name',
+              TextFormField(
+                key: const ValueKey('Membership Name'),
+                controller: _name,
+                enabled: !_saving,
+                decoration: _fieldDecoration('Enter membership name'),
+                maxLength: 120,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'Enter a membership name.'
                     : null,
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Divider(height: 1),
-            ),
-            _sectionTitle('Level-up requirements'),
             const SizedBox(height: 14),
-            _fieldPair(
-              _labelledField(
-                'Minimum purchases',
-                _termField(
-                  _minimum,
-                  'Minimum Purchases for Level-up',
-                  hint: 'Number of purchases',
+            if (_editingLegacy)
+              _legacyPurchaseFields()
+            else
+              _fieldPair(
+                _labelledField(
+                  'Base price (₹)',
+                  _termField(_basePrice, 'Base Price (₹)', money: true),
+                ),
+                _labelledField(
+                  'Validity',
+                  _durationInputs(
+                    _validity,
+                    'Validity duration',
+                    'Validity unit',
+                    _validityUnit,
+                    (unit) => setState(() => _validityUnit = unit),
+                    units: const [
+                      MembershipDurationUnit.months,
+                      MembershipDurationUnit.years,
+                    ],
+                  ),
+                  help: _terms?.validity.unit == MembershipDurationUnit.days
+                      ? 'Previously ${_durationLabel(_terms!.validity)}. Enter a duration in months or years.'
+                      : null,
                 ),
               ),
-              _labelledField(
-                'Minimum bill amount (₹)',
-                _termField(
-                  _minimumBill,
-                  'Minimum Bill Amount (₹)',
-                  money: true,
+          ]),
+          if (!_editingLegacy) ...[
+            const SizedBox(height: 14),
+            _formSection([
+              _sectionTitle('Level-up requirements', Icons.trending_up_rounded),
+              const SizedBox(height: 14),
+              _fieldPair(
+                _labelledField(
+                  'Minimum purchases',
+                  _termField(
+                    _minimum,
+                    'Minimum Purchases for Level-up',
+                    hint: 'Number of purchases',
+                  ),
+                ),
+                _labelledField(
+                  'Minimum bill amount (₹)',
+                  _termField(
+                    _minimumBill,
+                    'Minimum Bill Amount (₹)',
+                    money: true,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            _labelledField(
-              'Time limit',
-              _durationInputs(
-                _period,
-                'Level-up duration',
-                'Level-up period unit',
-                _periodUnit,
-                (unit) => setState(() => _periodUnit = unit),
+              const SizedBox(height: 14),
+              _labelledField(
+                'Time limit',
+                _durationInputs(
+                  _period,
+                  'Level-up duration',
+                  'Level-up period unit',
+                  _periodUnit,
+                  (unit) => setState(() => _periodUnit = unit),
+                ),
+                help: 'The purchase target must be met within this time.',
               ),
-              help: 'The purchase target must be met within this time.',
-            ),
-            const SizedBox(height: 14),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: SubberryColors.selection,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.undo_rounded,
-                      size: 20,
-                      color: SubberryColors.action,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            LevelUpFailureRule.returnToPreviousLevel.label,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          Text(
-                            'Applies if the purchase target is missed.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
+              const SizedBox(height: 14),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: SubberryColors.selection,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.undo_rounded,
+                        size: 20,
+                        color: SubberryColors.action,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              LevelUpFailureRule.returnToPreviousLevel.label,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            Text(
+                              'Applies if the purchase target is missed.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ]),
           ],
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Divider(height: 1),
-          ),
-          _labelledField(
-            'Description (optional)',
-            TextFormField(
-              key: const ValueKey('Description (optional)'),
-              controller: _description,
-              enabled: !_saving,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: _fieldDecoration('Add a short description'),
+          const SizedBox(height: 14),
+          _formSection([
+            _labelledField(
+              'Description (optional)',
+              TextFormField(
+                key: const ValueKey('Description (optional)'),
+                controller: _description,
+                enabled: !_saving,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: _fieldDecoration('Add a short description'),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Membership Availability'),
-            value: _available,
-            onChanged: _saving
-                ? null
-                : (value) => setState(() => _available = value),
-          ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Membership Availability'),
+              value: _available,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _available = value),
+            ),
+          ]),
         ],
       ),
     ),
   );
 
   Widget _formActions() => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: SubberryColors.paper,
-      border: Border(top: BorderSide(color: SubberryColors.line)),
-    ),
+    decoration: SubberryStyles.bottomBar,
     child: SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(20, 10, 20, 12),
@@ -1684,9 +1705,36 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
     ],
   );
 
-  Widget _sectionTitle(String label) => Semantics(
+  Widget _formSection(List<Widget> children) => Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
+
+  Widget _sectionTitle(String label, IconData icon) => Semantics(
     header: true,
-    child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+    child: Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: const BoxDecoration(
+            color: SubberryColors.selection,
+            borderRadius: BorderRadius.all(Radius.circular(11)),
+          ),
+          child: Icon(icon, size: 19, color: SubberryColors.action),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+        ),
+      ],
+    ),
   );
 
   Widget _labelledField(String label, Widget field, {String? help}) => Column(
