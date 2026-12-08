@@ -10,6 +10,7 @@ const {
   publicBusinessData,
   registrationDetailsWithFallback,
   savedOwnerKycDetails,
+  savedOwnerKycDocuments,
   workspaceResponse,
 } = require("./business_onboarding");
 const {validateKycDocuments} = require("./business_kyc");
@@ -227,6 +228,22 @@ test("legacy business details backfill only missing legal registration fields", 
     registrationDetailsWithFallback({gstin: ""}, {gstin: "36ABCDE1234F1Z5"}).gstin,
     "",
   );
+});
+
+test("saved KYC document metadata excludes private storage paths", () => {
+  const documents = savedOwnerKycDocuments({
+    kycDocuments: [
+      {
+        kind: "pan",
+        contentType: "application/pdf",
+        size: 26881,
+        path: "business-kyc/private-owner-id/file",
+      },
+    ],
+  });
+  assert.deepEqual(documents, [
+    {kind: "pan", contentType: "application/pdf", size: 26881},
+  ]);
 });
 
 test("business review admin access requires an active supported admin role", () => {

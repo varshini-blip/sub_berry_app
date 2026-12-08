@@ -1,3 +1,5 @@
+import 'business_kyc.dart';
+
 enum BusinessRole { owner, admin, manager, staff }
 
 enum BusinessWorkspaceStatus {
@@ -17,6 +19,7 @@ class BusinessWorkspaceResolution {
     this.message,
     this.registrationPan,
     this.kycDetails = const {},
+    this.kycDocuments = const {},
   });
 
   final BusinessWorkspaceStatus status;
@@ -28,6 +31,7 @@ class BusinessWorkspaceResolution {
   /// Private KYC form values returned only for the approved business owner.
   /// This intentionally excludes document files.
   final Map<String, String> kycDetails;
+  final Map<BusinessKycKind, BusinessKycDocumentInfo> kycDocuments;
 
   bool get isTrustedBusinessAccount =>
       businessId != null &&
@@ -106,6 +110,28 @@ class BusinessWorkspaceResolution {
               entry.value is String)
             entry.key: entry.value,
     };
+    final kycDocumentsValue = response['kycDocuments'];
+    if (kycDocumentsValue != null && kycDocumentsValue is! List) {
+      throw const FormatException(
+        'The saved KYC documents in the workspace response were invalid.',
+      );
+    }
+    final kycDocuments = <BusinessKycKind, BusinessKycDocumentInfo>{
+      if (status == BusinessWorkspaceStatus.approved &&
+          kycDocumentsValue is List)
+        for (final record in kycDocumentsValue)
+          if (record is Map &&
+              record['kind'] is String &&
+              record['contentType'] is String &&
+              record['size'] is num &&
+              record['size'] >= 0)
+            for (final kind in BusinessKycKind.values)
+              if (kind.key == record['kind'])
+                kind: BusinessKycDocumentInfo(
+                  contentType: record['contentType'] as String,
+                  sizeBytes: (record['size'] as num).toInt(),
+                ),
+    };
     return BusinessWorkspaceResolution(
       status: status,
       businessId: businessId,
@@ -117,6 +143,7 @@ class BusinessWorkspaceResolution {
           ? registrationPan
           : null,
       kycDetails: kycDetails,
+      kycDocuments: kycDocuments,
     );
   }
 }

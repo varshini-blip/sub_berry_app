@@ -44,3 +44,30 @@ class BusinessKycDocument {
   final String name;
   final Uint8List bytes;
 }
+
+/// Metadata for a document already stored for a business. File bytes and the
+/// storage path are intentionally never exposed to the Flutter client.
+class BusinessKycDocumentInfo {
+  const BusinessKycDocumentInfo({
+    required this.contentType,
+    required this.sizeBytes,
+  });
+
+  final String contentType;
+  final int sizeBytes;
+
+  String get formatLabel => switch (contentType) {
+    'application/pdf' => 'PDF',
+    'image/jpeg' => 'JPG',
+    'image/png' => 'PNG',
+    _ => 'File',
+  };
+
+  String get sizeLabel {
+    if (sizeBytes < 1024) return '$sizeBytes B';
+    if (sizeBytes < 1024 * 1024) {
+      return '${(sizeBytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+}

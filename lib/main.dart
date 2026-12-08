@@ -327,6 +327,7 @@ class _AppFlowState extends State<AppFlow> {
             businessId: resolution.businessId,
             registrationPan: resolution.registrationPan,
             kycDetails: resolution.kycDetails,
+            kycDocuments: resolution.kycDocuments,
             business: {
               ...resolution.business,
               for (final key in [

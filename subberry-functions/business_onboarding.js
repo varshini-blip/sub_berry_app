@@ -264,6 +264,24 @@ function savedOwnerKycDetails(kyc = {}, bankDetails = {}) {
   );
 }
 
+function savedOwnerKycDocuments(kyc = {}) {
+  const supportedKinds = new Set(["pan", "gst", "registration", "ownerIdentity"]);
+  if (!Array.isArray(kyc?.kycDocuments)) return [];
+  return kyc.kycDocuments.flatMap((document) => {
+    if (!document || typeof document !== "object" ||
+        !supportedKinds.has(document.kind) ||
+        typeof document.contentType !== "string" ||
+        !Number.isSafeInteger(document.size) || document.size < 0) {
+      return [];
+    }
+    return [{
+      kind: document.kind,
+      contentType: document.contentType,
+      size: document.size,
+    }];
+  });
+}
+
 function registrationDetailsWithFallback(application = {}, savedDetails = {}) {
   const values = {...application};
   for (const field of ["ownerName", "registeredAddress", "gstin", "pan"]) {
@@ -284,6 +302,7 @@ function workspaceResponse(
   application,
   owner,
   kycDetails,
+  kycDocuments,
 ) {
   const canReadPan = status === "approved" && owner?.role === "owner" &&
     owner.uid && business?.ownerUid === owner.uid &&
@@ -302,6 +321,7 @@ function workspaceResponse(
     ...(canReadPan && Object.keys(kycDetails ?? {}).length > 0
       ? {kycDetails}
       : {}),
+    ...(canReadPan && kycDocuments?.length > 0 ? {kycDocuments} : {}),
   };
 }
 
@@ -548,6 +568,7 @@ async function resolveBusinessWorkspace(request) {
     });
   }
   let kycDetails;
+  let kycDocuments;
   let ownerRegistration = application;
   const isConfirmedOwner = owner.role === "owner" &&
     business.ownerUid === uid;
@@ -565,6 +586,9 @@ async function resolveBusinessWorkspace(request) {
       kycSnapshot.exists ? kycSnapshot.data() : {},
       bankSnapshot.exists ? bankSnapshot.data() : {},
     );
+    kycDocuments = savedOwnerKycDocuments(
+      kycSnapshot.exists ? kycSnapshot.data() : {},
+    );
   }
   return workspaceResponse(
     "approved",
@@ -574,6 +598,7 @@ async function resolveBusinessWorkspace(request) {
     ownerRegistration,
     {uid, role: owner.role},
     kycDetails,
+    kycDocuments,
   );
 }
 
@@ -952,6 +977,7 @@ module.exports = {
   parseBusinessRegistration,
   parseKycDetails,
   savedOwnerKycDetails,
+  savedOwnerKycDocuments,
   registrationDetailsWithFallback,
   publicBusinessData,
   workspaceResponse,

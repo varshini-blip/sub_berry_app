@@ -263,6 +263,7 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
             builder: (_) => BusinessKycScreen(
               registration: values,
               gstRequired: values['gstin']!.isNotEmpty,
+              initialDocuments: _resolution.kycDocuments,
               initialDetails: {
                 ..._resolution.kycDetails,
                 // Keep the KYC contact information in sync with any edits made

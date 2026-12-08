@@ -13,12 +13,14 @@ class BusinessKycScreen extends StatefulWidget {
     required this.gstRequired,
     required this.onSubmit,
     this.initialDetails = const {},
+    this.initialDocuments = const {},
     this.registration,
     this.pickFile = _pickKycFile,
   });
 
   final bool gstRequired;
   final Map<String, String> initialDetails;
+  final Map<BusinessKycKind, BusinessKycDocumentInfo> initialDocuments;
   final Map<String, String>? registration;
   final Future<BusinessWorkspaceResolution> Function(
     Map<BusinessKycKind, BusinessKycDocument> documents,
@@ -205,16 +207,20 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
       MaterialPageRoute(
         builder: (routeContext) => StatefulBuilder(
           builder: (context, refresh) {
-            Future<void> editFields(String title, Map<String, String> fields) async {
-              final changes = await Navigator.of(context).push<Map<String, String>>(
-                MaterialPageRoute(
-                  builder: (_) => RegistrationDetailsEditor(
-                    title: title,
-                    fields: fields,
-                    values: registration,
-                  ),
-                ),
-              );
+            Future<void> editFields(
+              String title,
+              Map<String, String> fields,
+            ) async {
+              final changes = await Navigator.of(context)
+                  .push<Map<String, String>>(
+                    MaterialPageRoute(
+                      builder: (_) => RegistrationDetailsEditor(
+                        title: title,
+                        fields: fields,
+                        values: registration,
+                      ),
+                    ),
+                  );
               if (changes == null || !context.mounted) return;
               refresh(() => registration.addAll(changes));
             }
@@ -226,7 +232,8 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
 
             final hasValidPan = isValidBusinessPan(registration['pan']);
             return BusinessRegistrationReview(
-              canSubmit: hasValidPan &&
+              canSubmit:
+                  hasValidPan &&
                   BusinessKycKind.values.every(
                     (kind) => !_required(kind) || _documents.containsKey(kind),
                   ),
@@ -235,25 +242,31 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
                   title: 'Business Information',
                   details: [
                     'Business ID: ${registration['businessRegistrationId']}',
-                    if (!hasValidPan)
-                      'Edit Business Information to enter your PAN before submitting.',
+                    if (!hasValidPan) 'Edit Business Information to enter your PAN before submitting.',
                     for (final field in registrationBusinessFields.entries)
                       if (registration[field.key]?.isNotEmpty == true)
                         '${field.value}: ${field.key == 'pan' ? _mask(registration[field.key]!) : registration[field.key]}',
                   ],
-                  edit: () => editFields('Business Information', registrationBusinessFields),
+                  edit: () => editFields(
+                    'Business Information',
+                    registrationBusinessFields,
+                  ),
                 ),
                 (
                   title: 'Owner Information',
                   details: [registration['ownerName'] ?? ''],
-                  edit: () => editFields('Owner Information', registrationOwnerFields),
+                  edit: () =>
+                      editFields('Owner Information', registrationOwnerFields),
                 ),
                 (
                   title: 'KYC Documents',
                   details: [
                     for (final kind in BusinessKycKind.values)
                       '${kind.label}: ${_documents[kind]?.name ?? (_required(kind) ? 'Required' : 'Not provided')}',
-                    for (final field in {..._contactFields, ..._addressFields}.entries)
+                    for (final field in {
+                      ..._contactFields,
+                      ..._addressFields,
+                    }.entries)
                       if (_details[field.key]!.text.trim().isNotEmpty)
                         '${field.value}: ${_details[field.key]!.text.trim()}',
                   ],
@@ -317,6 +330,7 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
   Widget _documentRow(BuildContext context, BusinessKycKind kind) {
     final theme = Theme.of(context);
     final document = _documents[kind];
+    final existingDocument = widget.initialDocuments[kind];
     final disabled = _picking || _submitting;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -344,13 +358,20 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall,
                         ),
+                      if (document == null && existingDocument != null)
+                        Text(
+                          'Previously submitted · ${existingDocument.formatLabel} · ${existingDocument.sizeLabel}',
+                          style: theme.textTheme.bodySmall,
+                        ),
                     ],
                   ),
                 ),
                 TextButton(
                   onPressed: disabled ? null : () => _pick(kind),
                   child: Text(
-                    document == null ? 'Choose file' : 'Replace file',
+                    document != null || existingDocument != null
+                        ? 'Replace file'
+                        : 'Choose file',
                   ),
                 ),
               ],
@@ -415,7 +436,9 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
                       const SizedBox(height: 8),
                       Text(
                         section.key,
-                        key: section.key == 'Bank details' ? _bankSection : null,
+                        key: section.key == 'Bank details'
+                            ? _bankSection
+                            : null,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 12),
@@ -432,12 +455,16 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
                 ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: _picking || _submitting || _reviewing ? null : _review,
+                onPressed: _picking || _submitting || _reviewing
+                    ? null
+                    : _review,
                 child: _submitting
                     ? const Text('Uploading documents…')
-                    : Text(widget.registration == null
-                        ? 'Submit for verification'
-                        : 'Review your details'),
+                    : Text(
+                        widget.registration == null
+                            ? 'Submit for verification'
+                            : 'Review your details',
+                      ),
               ),
             ],
           ),
