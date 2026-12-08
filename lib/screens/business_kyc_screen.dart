@@ -183,7 +183,7 @@ class _BusinessKycScreenState extends State<BusinessKycScreen> {
     setState(() => _viewing = true);
     try {
       final uri = await viewDocument(kind);
-      if (!await launchUrl(uri, mode: LaunchMode.inAppBrowserView)) {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         throw const FormatException('Could not open the submitted document.');
       }
     } on Object catch (error) {
