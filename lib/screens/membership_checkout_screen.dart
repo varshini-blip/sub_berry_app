@@ -194,12 +194,7 @@ class _MembershipCheckoutScreenState extends State<MembershipCheckoutScreen> {
                 if (selectedItems.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-                    decoration: const BoxDecoration(
-                      color: SubberryColors.paper,
-                      border: Border(
-                        top: BorderSide(color: SubberryColors.line),
-                      ),
-                    ),
+                    decoration: SubberryStyles.bottomBar,
                     child: Row(
                       children: [
                         Expanded(
@@ -292,18 +287,7 @@ class _CheckoutMembershipCard extends StatelessWidget {
     return Container(
       key: ValueKey('checkout-membership-${item.businessId}'),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: SubberryColors.paper,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: SubberryColors.line),
-        boxShadow: [
-          BoxShadow(
-            color: SubberryColors.ink.withValues(alpha: .04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: SubberryStyles.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

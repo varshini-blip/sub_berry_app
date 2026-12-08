@@ -2433,16 +2433,12 @@ class _CustomerSubscriptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: SubberryColors.paper,
-    borderRadius: BorderRadius.circular(18),
+    shape: SubberryStyles.cardShape,
+    clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: SubberryColors.line),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

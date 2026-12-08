@@ -9,6 +9,7 @@ import '../models/business_access.dart';
 import '../models/business_management.dart';
 import '../services/firestore_repository.dart';
 import '../widgets/brand_components.dart';
+import 'business_account_screen.dart';
 import 'business_customers_screen.dart';
 import 'business_module_components.dart';
 import 'business_profile_screen.dart';
@@ -32,6 +33,9 @@ class BusinessDashboardScreen extends StatefulWidget {
     required this.access,
     required this.onSwitchToCustomer,
     required this.onSignOut,
+    this.userName,
+    this.userEmail,
+    this.userPhoneNumber,
     this.onEditRegistration,
     this.repository,
   });
@@ -39,6 +43,9 @@ class BusinessDashboardScreen extends StatefulWidget {
   final BusinessAccess access;
   final VoidCallback onSwitchToCustomer;
   final Future<void> Function() onSignOut;
+  final String? userName;
+  final String? userEmail;
+  final String? userPhoneNumber;
   final ValueChanged<Map<String, dynamic>>? onEditRegistration;
   final FirestoreRepository? repository;
 
@@ -64,6 +71,21 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
     if (_sectionHistory.length < 2) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(_sectionHistory.removeLast);
+  }
+
+  void _openAccountProfile() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) => BusinessAccountScreen(
+          name: widget.userName,
+          email: widget.userEmail,
+          phoneNumber: widget.userPhoneNumber,
+          roleLabel: widget.access.roleLabel,
+          businessId: widget.access.businessId,
+          onSignOut: widget.onSignOut,
+        ),
+      ),
+    );
   }
 
   bool get _canManageBusiness =>
@@ -98,7 +120,7 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
                     businessId: widget.access.businessId,
                     onNavigate: _selectSection,
                     onSwitchToCustomer: widget.onSwitchToCustomer,
-                    onSignOut: widget.onSignOut,
+                    onOpenProfile: _openAccountProfile,
                     repository:
                         widget.repository ?? FirestoreRepository.instance,
                   )
@@ -126,17 +148,23 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
                   ),
           ),
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
-          onDestinationSelected: (index) =>
-              _selectSection(_primarySections[index]),
-          destinations: [
-            for (final section in _primarySections)
-              NavigationDestination(
-                icon: Icon(section.icon),
-                label: section.label,
-              ),
-          ],
+        bottomNavigationBar: DecoratedBox(
+          decoration: SubberryStyles.bottomBar,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: NavigationBar(
+              selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+              onDestinationSelected: (index) =>
+                  _selectSection(_primarySections[index]),
+              destinations: [
+                for (final section in _primarySections)
+                  NavigationDestination(
+                    icon: Icon(section.icon),
+                    label: section.label,
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -150,7 +178,7 @@ class _BusinessOverview extends StatefulWidget {
     required this.businessId,
     required this.onNavigate,
     required this.onSwitchToCustomer,
-    required this.onSignOut,
+    required this.onOpenProfile,
     required this.repository,
   });
 
@@ -158,7 +186,7 @@ class _BusinessOverview extends StatefulWidget {
   final String? businessId;
   final ValueChanged<BusinessSection> onNavigate;
   final VoidCallback onSwitchToCustomer;
-  final Future<void> Function() onSignOut;
+  final VoidCallback onOpenProfile;
   final FirestoreRepository repository;
 
   @override
@@ -178,7 +206,6 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
   List<FirestoreDocument>? _customers;
   int _pendingSources = 0;
   bool _loading = true;
-  bool _signingOut = false;
 
   @override
   void initState() {
@@ -202,44 +229,6 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
   }
 
   void _retry() => _watchData();
-
-  Future<void> _confirmSignOut() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text('Are you sure you want to sign out?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _signingOut = true);
-    try {
-      await widget.onSignOut();
-    } on Object catch (error, stackTrace) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stackTrace,
-          library: 'Subberry business sign out',
-        ),
-      );
-      if (!mounted) return;
-      setState(() => _signingOut = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign out failed. Please try again.')),
-      );
-    }
-  }
 
   void _watchData({bool notify = true}) {
     unawaited(_businessListener?.cancel());
@@ -618,10 +607,10 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: _signingOut ? null : _confirmSignOut,
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: const Text('Sign out'),
+                  IconButton(
+                    tooltip: 'Profile',
+                    onPressed: widget.onOpenProfile,
+                    icon: const Icon(Icons.person_outline_rounded),
                   ),
                 ],
               ),

@@ -288,7 +288,7 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _editing ? SubberryColors.paper : SubberryColors.canvas,
+      backgroundColor: SubberryColors.canvas,
       appBar: AppBar(
         title: Text(
           widget.editingProfile ? 'Business Profile' : 'Business workspace',
@@ -576,29 +576,10 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'This field is required.' : null;
 
-  InputDecoration _decoration(String label) {
-    final colors = Theme.of(context).colorScheme;
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(8)),
-    );
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(fontSize: 14),
-      filled: false,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: border,
-      enabledBorder: border.copyWith(
-        borderSide: BorderSide(color: colors.outline),
-      ),
-      focusedBorder: border.copyWith(
-        borderSide: BorderSide(color: colors.primary, width: 2),
-      ),
-      errorBorder: border.copyWith(borderSide: BorderSide(color: colors.error)),
-      focusedErrorBorder: border.copyWith(
-        borderSide: BorderSide(color: colors.error, width: 2),
-      ),
-    );
-  }
+  InputDecoration _decoration(String label) => InputDecoration(
+    labelText: label,
+    labelStyle: const TextStyle(fontSize: 14),
+  );
 
   Widget _textField({
     required TextEditingController controller,

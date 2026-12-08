@@ -387,13 +387,12 @@ class _CartHeader extends StatelessWidget {
         Expanded(
           child: Text(
             businessName == null ? 'My Berry bag' : '$businessName Berry Bag',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontSize: 22, fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: SubberryColors.surface,
+            color: SubberryColors.selection,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Padding(
@@ -528,11 +527,7 @@ class _OrderSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: SubberryColors.paper,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: SubberryColors.line),
-    ),
+    decoration: SubberryStyles.card,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

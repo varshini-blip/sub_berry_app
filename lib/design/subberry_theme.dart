@@ -1,22 +1,72 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 abstract final class SubberryColors {
   static const accent = Color(0xFF00B14F);
   static const action = Color(0xFF006F33);
-  static const selection = Color(0xFFEAF7EF);
-  static const selectionBorder = Color(0xFFBBDDC8);
-  static const canvas = Color(0xFFFAFAFA);
+  static const selection = Color(0xFFE3F6E9);
+  static const selectionBorder = Color(0xFFBFDFC9);
+  static const canvas = Color(0xFFF8FCF1);
   static const paper = Color(0xFFFFFFFF);
-  static const surface = Color(0xFFF5F5F5);
-  static const ink = Color(0xFF000000);
-  static const muted = Color(0xFF424242);
-  static const line = Color(0xFFE4E4E4);
+  static const surface = Color(0xFFEEF5EA);
+  static const ink = Color(0xFF1C2720);
+  static const muted = Color(0xFF4F5F55);
+  static const line = Color(0xFFDCE7DB);
+  static const error = Color(0xFF9A3830);
+  static const errorSurface = Color(0xFFFFF1EC);
+}
+
+abstract final class SubberryStyles {
+  static const pageInset = 20.0;
+  static const cardRadius = 20.0;
+  static const controlRadius = 14.0;
+  static const cardShadow = [
+    BoxShadow(color: Color(0x0D182E20), blurRadius: 18, offset: Offset(0, 5)),
+  ];
+  static const cardShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
+    side: BorderSide(color: SubberryColors.line),
+  );
+  static const card = BoxDecoration(
+    color: SubberryColors.paper,
+    borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
+    border: Border.fromBorderSide(BorderSide(color: SubberryColors.line)),
+    boxShadow: cardShadow,
+  );
+  static const bottomBar = BoxDecoration(
+    color: SubberryColors.paper,
+    border: Border(top: BorderSide(color: SubberryColors.line)),
+    boxShadow: [
+      BoxShadow(
+        color: Color(0x0A182E20),
+        blurRadius: 18,
+        offset: Offset(0, -4),
+      ),
+    ],
+  );
 }
 
 ThemeData buildSubberryTheme() {
+  const fontFamily = 'Poppins';
   final ColorScheme scheme = ColorScheme.fromSeed(
     seedColor: SubberryColors.accent,
     brightness: Brightness.light,
+  );
+  const fieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.all(
+      Radius.circular(SubberryStyles.controlRadius),
+    ),
+    borderSide: BorderSide(color: SubberryColors.line),
+  );
+  const buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(
+      Radius.circular(SubberryStyles.controlRadius),
+    ),
+  );
+  const buttonText = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
   );
 
   return ThemeData(
@@ -33,10 +83,10 @@ ThemeData buildSubberryTheme() {
       tertiary: SubberryColors.muted,
       tertiaryContainer: SubberryColors.surface,
       onTertiaryContainer: SubberryColors.ink,
-      error: SubberryColors.ink,
+      error: SubberryColors.error,
       onError: SubberryColors.paper,
-      errorContainer: SubberryColors.surface,
-      onErrorContainer: SubberryColors.ink,
+      errorContainer: SubberryColors.errorSurface,
+      onErrorContainer: SubberryColors.error,
       surface: SubberryColors.paper,
       onSurface: SubberryColors.ink,
       onSurfaceVariant: SubberryColors.muted,
@@ -49,21 +99,24 @@ ThemeData buildSubberryTheme() {
       surfaceContainerHighest: SubberryColors.surface,
       outline: SubberryColors.muted,
       outlineVariant: SubberryColors.line,
+      shadow: SubberryColors.ink,
+      surfaceTint: Colors.transparent,
     ),
     scaffoldBackgroundColor: SubberryColors.canvas,
     appBarTheme: const AppBarThemeData(
-      backgroundColor: SubberryColors.paper,
+      backgroundColor: SubberryColors.canvas,
       foregroundColor: SubberryColors.ink,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
     ),
-    cardTheme: CardThemeData(
+    cardTheme: const CardThemeData(
       color: SubberryColors.paper,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: SubberryColors.line),
-      ),
+      shadowColor: Color(0x26182E20),
+      elevation: 1,
+      shape: SubberryStyles.cardShape,
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: SubberryColors.paper,
@@ -74,25 +127,80 @@ ThemeData buildSubberryTheme() {
       backgroundColor: SubberryColors.paper,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
+      dragHandleColor: SubberryColors.selectionBorder,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: SubberryColors.accent,
         foregroundColor: SubberryColors.ink,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(0, 46),
+        textStyle: buttonText,
+        shape: buttonShape,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: SubberryColors.action,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        side: const BorderSide(color: SubberryColors.action),
+        backgroundColor: SubberryColors.paper,
+        minimumSize: const Size(0, 46),
+        textStyle: buttonText,
+        shape: buttonShape,
+        side: const BorderSide(color: SubberryColors.selectionBorder),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: SubberryColors.action),
+      style: TextButton.styleFrom(
+        foregroundColor: SubberryColors.action,
+        textStyle: buttonText,
+        shape: buttonShape,
+      ),
+    ),
+    dividerTheme: const DividerThemeData(
+      color: SubberryColors.line,
+      thickness: 1,
+    ),
+    iconTheme: const IconThemeData(color: SubberryColors.action, size: 22),
+    listTileTheme: const ListTileThemeData(
+      iconColor: SubberryColors.action,
+      textColor: SubberryColors.ink,
+    ),
+    chipTheme: const ChipThemeData(
+      backgroundColor: SubberryColors.paper,
+      selectedColor: SubberryColors.selection,
+      secondarySelectedColor: SubberryColors.selection,
+      checkmarkColor: SubberryColors.action,
+      side: BorderSide(color: SubberryColors.line),
+      shape: StadiumBorder(),
+    ),
+    badgeTheme: const BadgeThemeData(
+      backgroundColor: SubberryColors.action,
+      textColor: SubberryColors.paper,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: SubberryColors.paper,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: SubberryColors.selection,
+      height: 68,
+      elevation: 0,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontFamily: fontFamily,
+          color: selected ? SubberryColors.action : SubberryColors.muted,
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 22,
+          color: states.contains(WidgetState.selected)
+              ? SubberryColors.action
+              : SubberryColors.muted,
+        ),
+      ),
     ),
     switchTheme: SwitchThemeData(
       trackColor: WidgetStateProperty.resolveWith(
@@ -104,12 +212,19 @@ ThemeData buildSubberryTheme() {
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected) &&
                 !states.contains(WidgetState.disabled)
-            ? SubberryColors.ink
+            ? SubberryColors.paper
             : null,
       ),
     ),
-    fontFamily: 'Poppins',
+    fontFamily: fontFamily,
     textTheme: const TextTheme(
+      headlineSmall: TextStyle(
+        color: SubberryColors.ink,
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -.45,
+        height: 1.25,
+      ),
       headlineLarge: TextStyle(
         color: SubberryColors.ink,
         fontSize: 32,
@@ -144,6 +259,11 @@ ThemeData buildSubberryTheme() {
         fontSize: 13,
         height: 1.45,
       ),
+      bodySmall: TextStyle(
+        color: SubberryColors.muted,
+        fontSize: 12,
+        height: 1.4,
+      ),
       labelLarge: TextStyle(
         color: SubberryColors.ink,
         fontSize: 13,
@@ -154,19 +274,18 @@ ThemeData buildSubberryTheme() {
       filled: true,
       fillColor: SubberryColors.paper,
       hintStyle: const TextStyle(color: SubberryColors.muted, fontSize: 14),
-      floatingLabelStyle: const TextStyle(color: SubberryColors.ink),
+      floatingLabelStyle: const TextStyle(color: SubberryColors.action),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: SubberryColors.line),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+      border: fieldBorder,
+      enabledBorder: fieldBorder,
+      focusedBorder: fieldBorder.copyWith(
         borderSide: const BorderSide(color: SubberryColors.action, width: 1.4),
+      ),
+      errorBorder: fieldBorder.copyWith(
+        borderSide: const BorderSide(color: SubberryColors.error),
+      ),
+      focusedErrorBorder: fieldBorder.copyWith(
+        borderSide: const BorderSide(color: SubberryColors.error, width: 1.4),
       ),
     ),
     snackBarTheme: SnackBarThemeData(

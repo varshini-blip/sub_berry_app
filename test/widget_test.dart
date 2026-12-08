@@ -151,6 +151,51 @@ void main() {
     expect(exits, hasLength(1));
   });
 
+  testWidgets('business profile icon opens account details and sign out', (
+    tester,
+  ) async {
+    var signedOut = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSubberryTheme(),
+        home: BusinessDashboardScreen(
+          access: BusinessAccess.fromClaims({
+            'businessId': 'business-1',
+            'businessRole': 'owner',
+          }),
+          userName: 'Alex Owner',
+          userEmail: 'alex@example.com',
+          userPhoneNumber: '+91 9876543210',
+          onSwitchToCustomer: () {},
+          onSignOut: () async {
+            signedOut = true;
+          },
+          repository: _BusinessDashboardRepository(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Basic details'), findsOneWidget);
+    expect(find.text('Alex Owner'), findsNWidgets(2));
+    expect(find.text('alex@example.com'), findsOneWidget);
+    expect(find.text('+91 9876543210'), findsOneWidget);
+    expect(find.text('business-1'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Sign out'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(signedOut, isTrue);
+  });
+
   testWidgets(
     'Edit Details uses saved PAN and waits for approval on the same ID',
     (tester) async {
@@ -828,8 +873,9 @@ void main() {
     await tester.tap(find.text('Business Login'));
     await tester.pumpAndSettle();
     expect(find.byType(TextFormField), findsNWidgets(2));
-    expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Continue with Apple'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('Continue with Apple'), findsNothing);
+    expect(find.text('OR CONTINUE WITH'), findsNothing);
   });
 
   testWidgets(

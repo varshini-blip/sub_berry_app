@@ -790,7 +790,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: SubberryColors.paper,
+      color: SubberryColors.canvas,
       child: SafeArea(
         bottom: false,
         child: CustomScrollView(
@@ -810,7 +810,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              padding: const EdgeInsets.fromLTRB(
+                SubberryStyles.pageInset,
+                8,
+                SubberryStyles.pageInset,
+                16,
+              ),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -857,11 +862,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             DecoratedSliver(
               decoration: const BoxDecoration(
-                color: SubberryColors.canvas,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: SubberryColors.line)),
               ),
               sliver: SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 20),
+                padding: const EdgeInsets.fromLTRB(
+                  SubberryStyles.pageInset,
+                  16,
+                  SubberryStyles.pageInset,
+                  24,
+                ),
                 sliver: SliverMainAxisGroup(
                   slivers: [
                     SliverToBoxAdapter(
@@ -936,7 +945,7 @@ class _HomeCategories extends StatelessWidget {
               120.0 * textScale.clamp(1.0, 2.0),
             );
             return SizedBox(
-              height: 80 + 44 * textScale,
+              height: 70 + 42 * textScale,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _featuredCategories.length,
@@ -971,27 +980,39 @@ class _CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: category.tint,
-    borderRadius: BorderRadius.circular(20),
+    color: SubberryColors.paper,
+    shape: SubberryStyles.cardShape,
+    clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(3, 8, 3, 6),
+        padding: const EdgeInsets.fromLTRB(3, 13, 3, 6),
         child: Column(
           children: [
-            CategoryArtwork(category: category.name, size: 60),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                color: SubberryColors.selection,
+                borderRadius: BorderRadius.all(
+                  Radius.circular(SubberryStyles.controlRadius),
+                ),
+              ),
+              child: CategoryArtwork(category: category.name, size: 48),
+            ),
             const SizedBox(height: 7),
-            Text(
-              category.name,
-              maxLines: 3,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: SubberryColors.ink,
-                fontSize: 12,
-                height: 1.05,
-                fontWeight: FontWeight.w700,
+            Flexible(
+              child: Text(
+                category.name,
+                maxLines: 3,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: SubberryColors.ink,
+                  fontSize: 12,
+                  height: 1.05,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -1106,7 +1127,7 @@ class _HomeHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback onFilter;
 
   @override
-  double get minExtent => 140 + extraExtent;
+  double get minExtent => 132 + extraExtent;
 
   @override
   double get maxExtent => minExtent;
@@ -1117,11 +1138,16 @@ class _HomeHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) => Material(
-    color: SubberryColors.paper,
-    elevation: overlapsContent ? 3 : 0,
+    color: SubberryColors.canvas,
+    elevation: overlapsContent ? 2 : 0,
     shadowColor: SubberryColors.selectionBorder,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+        SubberryStyles.pageInset,
+        4,
+        SubberryStyles.pageInset,
+        8,
+      ),
       child: Column(
         children: [
           _HomeHeader(
@@ -1200,22 +1226,30 @@ class _HomeFeedTabs extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: tab == selectedTab
                       ? SubberryColors.selection
                       : SubberryColors.paper,
-                  borderRadius: BorderRadius.circular(15),
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: tab == selectedTab
+                          ? SubberryColors.selectionBorder
+                          : SubberryColors.line,
+                    ),
+                  ),
                 ),
                 child: InkWell(
                   onTap: () => onSelected(tab),
-                  borderRadius: BorderRadius.circular(15),
+                  customBorder: const StadiumBorder(),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Center(
                       child: Text(
                         _labels[tab]!,
                         style: TextStyle(
-                          color: SubberryColors.ink,
+                          color: tab == selectedTab
+                              ? SubberryColors.action
+                              : SubberryColors.muted,
                           fontSize: SubberryNavigationBar.labelFontSize,
                           fontWeight: FontWeight.w800,
                           letterSpacing: .55,

@@ -1337,6 +1337,9 @@ class _AppFlowState extends State<AppFlow> {
           _AppStage.business => BusinessDashboardScreen(
             key: const ValueKey('business'),
             access: _businessAccess,
+            userName: widget.authService.displayName,
+            userEmail: widget.authService.email,
+            userPhoneNumber: widget.authService.phoneNumber,
             onSwitchToCustomer: _switchToCustomer,
             onSignOut: _signOutBusiness,
             repository: widget.customerRepository is FirestoreRepository
