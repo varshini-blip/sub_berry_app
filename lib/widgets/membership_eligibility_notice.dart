@@ -10,12 +10,16 @@ class MembershipEligibilityNotice extends StatelessWidget {
     this.businessName,
     this.onRetry,
     this.onViewMyMembership,
+    this.pendingTitle = 'Membership needs attention',
+    this.boxed = true,
   });
 
   final MembershipEligibilityResult result;
   final String? businessName;
   final VoidCallback? onRetry;
   final VoidCallback? onViewMyMembership;
+  final String pendingTitle;
+  final bool boxed;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +32,7 @@ class MembershipEligibilityNotice extends StatelessWidget {
         : isChecking
         ? 'Checking membership eligibility'
         : result.status == MembershipEligibilityStatus.paymentPending
-        ? 'Membership needs attention'
+        ? pendingTitle
         : 'Membership status could not be verified';
     final membership = result.membership;
     final displayBusiness = businessName?.trim().isNotEmpty == true
@@ -37,14 +41,18 @@ class MembershipEligibilityNotice extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isActive ? SubberryColors.lavender : const Color(0xFFFFF1C7),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: isActive ? SubberryColors.line : const Color(0xFFE7B94F),
-        ),
-      ),
+      padding: boxed
+          ? const EdgeInsets.all(14)
+          : const EdgeInsets.only(top: 10),
+      decoration: boxed
+          ? BoxDecoration(
+              color: isActive ? SubberryColors.selection : SubberryColors.surface,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: isActive ? SubberryColors.line : SubberryColors.line,
+              ),
+            )
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -57,7 +65,7 @@ class MembershipEligibilityNotice extends StatelessWidget {
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: SubberryColors.berry,
+                    color: SubberryColors.action,
                   ),
                 )
               else
@@ -66,7 +74,7 @@ class MembershipEligibilityNotice extends StatelessWidget {
                       ? Icons.verified_rounded
                       : Icons.info_outline_rounded,
                   size: 19,
-                  color: SubberryColors.berry,
+                  color: SubberryColors.action,
                 ),
               const SizedBox(width: 8),
               Expanded(

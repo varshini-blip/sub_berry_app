@@ -135,7 +135,7 @@ class _DemoPaymentOptionsScreenState extends State<DemoPaymentOptionsScreen> {
       appBar: AppBar(
         title: const Text('Payment options'),
         backgroundColor: SubberryColors.canvas,
-        foregroundColor: SubberryColors.aubergine,
+        foregroundColor: SubberryColors.ink,
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
@@ -171,10 +171,10 @@ class _DemoPaymentOptionsScreenState extends State<DemoPaymentOptionsScreen> {
                   label: Text(option.label),
                   selected: _selectedRazorpayOption == option,
                   onSelected: (_) => _selectRazorpayOption(option),
-                  selectedColor: SubberryColors.lavender,
+                  selectedColor: SubberryColors.selection,
                   side: BorderSide(
                     color: _selectedRazorpayOption == option
-                        ? SubberryColors.berry
+                        ? SubberryColors.action
                         : SubberryColors.line,
                   ),
                   labelStyle: const TextStyle(
@@ -214,8 +214,8 @@ class _DemoPaymentOptionsScreenState extends State<DemoPaymentOptionsScreen> {
                 child: FilledButton(
                   onPressed: _hasSelection ? _continue : null,
                   style: FilledButton.styleFrom(
-                    backgroundColor: SubberryColors.berry,
-                    foregroundColor: Colors.white,
+                    backgroundColor: SubberryColors.accent,
+                    foregroundColor: SubberryColors.ink,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: const Text('Continue'),
@@ -295,7 +295,7 @@ class _DemoPaymentFlowScreenState extends State<DemoPaymentFlowScreen> {
       appBar: AppBar(
         title: Text(method.isQr ? 'Demo QR Payment' : 'Demo UPI Payment'),
         backgroundColor: SubberryColors.canvas,
-        foregroundColor: SubberryColors.aubergine,
+        foregroundColor: SubberryColors.ink,
       ),
       body: SafeArea(
         child: ListView(
@@ -327,8 +327,8 @@ class _DemoPaymentFlowScreenState extends State<DemoPaymentFlowScreen> {
                 child: FilledButton(
                   onPressed: _processing ? null : _simulatePayment,
                   style: FilledButton.styleFrom(
-                    backgroundColor: SubberryColors.berry,
-                    foregroundColor: Colors.white,
+                    backgroundColor: SubberryColors.accent,
+                    foregroundColor: SubberryColors.ink,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(
@@ -395,7 +395,7 @@ class DemoDiscountPreviewScreen extends StatelessWidget {
     appBar: AppBar(
       title: const Text('Discounts preview'),
       backgroundColor: SubberryColors.canvas,
-      foregroundColor: SubberryColors.aubergine,
+      foregroundColor: SubberryColors.ink,
     ),
     body: ListView(
       padding: const EdgeInsets.all(22),
@@ -439,19 +439,19 @@ class _DemoModeBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
     decoration: BoxDecoration(
-      color: SubberryColors.lavender,
+      color: SubberryColors.selection,
       borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: SubberryColors.lilac),
+      border: Border.all(color: SubberryColors.selectionBorder),
     ),
     child: const Row(
       children: [
-        Icon(Icons.science_outlined, color: SubberryColors.berry, size: 19),
+        Icon(Icons.science_outlined, color: SubberryColors.action, size: 19),
         SizedBox(width: 9),
         Expanded(
           child: Text(
             'DEMO MODE · NOT A REAL PAYMENT',
             style: TextStyle(
-              color: SubberryColors.aubergine,
+              color: SubberryColors.ink,
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: .5,
@@ -488,7 +488,7 @@ class _DemoUpiOptionTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? SubberryColors.berry : SubberryColors.line,
+              color: selected ? SubberryColors.action : SubberryColors.line,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -522,7 +522,7 @@ class _DemoUpiOptionTile extends StatelessWidget {
                 selected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
-                color: selected ? SubberryColors.berry : SubberryColors.muted,
+                color: selected ? SubberryColors.action : SubberryColors.muted,
               ),
             ],
           ),
@@ -587,15 +587,15 @@ class _DemoUpiBrandMark extends StatelessWidget {
       ),
       DemoPaymentMethod.bhimUpi => DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xFFF7F2EC),
+          color: SubberryColors.surface,
           borderRadius: BorderRadius.circular(size * .22),
-          border: Border.all(color: const Color(0xFFE5D7C6)),
+          border: Border.all(color: SubberryColors.line),
         ),
         child: Center(
           child: Text(
             'BHIM',
             style: TextStyle(
-              color: const Color(0xFF2C7C4B),
+              color: SubberryColors.action,
               fontSize: size * .25,
               fontWeight: FontWeight.w900,
             ),
@@ -604,12 +604,12 @@ class _DemoUpiBrandMark extends StatelessWidget {
       ),
       DemoPaymentMethod.qr => DecoratedBox(
         decoration: BoxDecoration(
-          color: SubberryColors.lavender,
+          color: SubberryColors.selection,
           borderRadius: BorderRadius.circular(size * .22),
         ),
         child: Icon(
           Icons.qr_code_2_rounded,
-          color: SubberryColors.berry,
+          color: SubberryColors.action,
           size: size * .72,
         ),
       ),
@@ -669,13 +669,13 @@ class _DemoQrPanel extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF1D9),
+            color: SubberryColors.surface,
             borderRadius: BorderRadius.circular(30),
           ),
           child: const Text(
             'Demo QR – Not payable',
             style: TextStyle(
-              color: SubberryColors.aubergine,
+              color: SubberryColors.ink,
               fontWeight: FontWeight.w800,
               fontSize: 12,
             ),
@@ -787,10 +787,10 @@ class _DemoOutcomeSelector extends StatelessWidget {
                 label: Text(outcome.label),
                 selected: selected == outcome,
                 onSelected: (_) => onSelected(outcome),
-                selectedColor: SubberryColors.lavender,
+                selectedColor: SubberryColors.selection,
                 side: BorderSide(
                   color: selected == outcome
-                      ? SubberryColors.berry
+                      ? SubberryColors.action
                       : SubberryColors.line,
                 ),
                 labelStyle: const TextStyle(
@@ -813,7 +813,7 @@ class _ProcessingPanel extends StatelessWidget {
     key: key,
     padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
-      color: SubberryColors.lavender,
+      color: SubberryColors.selection,
       borderRadius: BorderRadius.circular(16),
     ),
     child: const Row(
@@ -823,7 +823,7 @@ class _ProcessingPanel extends StatelessWidget {
           height: 23,
           child: CircularProgressIndicator(
             strokeWidth: 2.5,
-            color: SubberryColors.berry,
+            color: SubberryColors.action,
           ),
         ),
         SizedBox(width: 12),
@@ -831,7 +831,7 @@ class _ProcessingPanel extends StatelessWidget {
           child: Text(
             'Processing demo payment securely…',
             style: TextStyle(
-              color: SubberryColors.aubergine,
+              color: SubberryColors.ink,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -940,8 +940,8 @@ class _DemoSuccessPanel extends StatelessWidget {
           child: FilledButton(
             onPressed: onDone,
             style: FilledButton.styleFrom(
-              backgroundColor: SubberryColors.berry,
-              foregroundColor: Colors.white,
+              backgroundColor: SubberryColors.accent,
+              foregroundColor: SubberryColors.ink,
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
             child: const Text('Done'),
@@ -969,7 +969,7 @@ class _SuccessCheckPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.shortestSide / 2;
-    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFF278653));
+    canvas.drawCircle(center, radius, Paint()..color = SubberryColors.action);
     final path = Path()
       ..moveTo(size.width * .28, size.height * .52)
       ..lineTo(size.width * .44, size.height * .67)
@@ -1009,7 +1009,7 @@ class _DemoFailurePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _DemoOutcomeCard(
     icon: Icons.error_outline_rounded,
-    color: Colors.red.shade700,
+    color: SubberryColors.ink,
     title: 'Payment Failed',
     message: 'The simulated UPI attempt failed. No money was deducted.',
     children: [
@@ -1041,7 +1041,7 @@ class _DemoPendingPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _DemoOutcomeCard(
     icon: Icons.hourglass_top_rounded,
-    color: SubberryColors.berry,
+    color: SubberryColors.action,
     title: 'Payment Pending',
     message: checked
         ? 'Still processing in this demo. No payment or membership record exists.'
@@ -1157,7 +1157,7 @@ class _DemoPreviewCard extends StatelessWidget {
     ),
     child: Row(
       children: [
-        Icon(icon, color: SubberryColors.berry, size: 25),
+        Icon(icon, color: SubberryColors.action, size: 25),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/subberry_theme.dart';
-import '../widgets/brand_components.dart';
 
 String formatBusinessCurrency(num value) {
   final rounded = value.round();
@@ -46,12 +45,14 @@ class BusinessPageHeader extends StatelessWidget {
     required this.subtitle,
     required this.onSwitchToCustomer,
     this.actions = const [],
+    this.onBack,
   });
 
   final String title;
   final String subtitle;
   final VoidCallback onSwitchToCustomer;
   final List<Widget> actions;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -60,13 +61,16 @@ class BusinessPageHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            const BrandLockup(compact: true),
-            const Spacer(),
+            if (onBack != null) BackButton(onPressed: onBack),
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
             ...actions,
           ],
         ),
-        const SizedBox(height: 22),
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 5),
         Text(
           subtitle,
@@ -123,7 +127,7 @@ class BusinessMetricGrid extends StatelessWidget {
                         children: [
                           Icon(
                             metric.icon,
-                            color: SubberryColors.violet,
+                            color: SubberryColors.action,
                             size: 18,
                           ),
                           const Spacer(),
@@ -211,7 +215,7 @@ class BusinessSectionHeading extends StatelessWidget {
             icon: const Icon(Icons.edit_outlined, size: 15),
             label: Text(action!),
             style: TextButton.styleFrom(
-              foregroundColor: SubberryColors.berry,
+              foregroundColor: SubberryColors.action,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             ),
           ),
@@ -228,38 +232,21 @@ class BusinessStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final normalized = label.toLowerCase();
-    final Color foreground;
-    final Color background;
-    if (normalized == 'active' ||
+    final positive = normalized == 'active' ||
+        normalized == 'available' ||
         normalized.contains('success') ||
-        normalized.contains('completed')) {
-      foreground = const Color(0xFF287A54);
-      background = const Color(0xFFE6F4EC);
-    } else if (normalized.contains('pending') ||
-        normalized.contains('scheduled') ||
-        normalized.contains('past due')) {
-      foreground = const Color(0xFF9A650A);
-      background = const Color(0xFFFFF3D9);
-    } else if (normalized.contains('failed') ||
-        normalized.contains('cancel') ||
-        normalized.contains('expired')) {
-      foreground = const Color(0xFFAA4554);
-      background = const Color(0xFFFFE9EC);
-    } else {
-      foreground = SubberryColors.berry;
-      background = SubberryColors.lavender;
-    }
+        normalized.contains('completed');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: background,
+        color: positive ? SubberryColors.selection : SubberryColors.surface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: foreground,
+          color: SubberryColors.ink,
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
@@ -292,7 +279,7 @@ class BusinessEmptyState extends StatelessWidget {
         children: [
           const Icon(
             Icons.search_off_rounded,
-            color: SubberryColors.violet,
+            color: SubberryColors.action,
             size: 27,
           ),
           const SizedBox(height: 8),

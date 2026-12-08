@@ -60,7 +60,6 @@ class _BusinessAnalyticsScreenState extends State<BusinessAnalyticsScreen> {
     }
     _listener = FirestoreRepository.instance
         .watchBusinessTransactions(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (records) {
             if (!mounted) return;
@@ -261,7 +260,7 @@ class _RevenueBars extends StatelessWidget {
                         ? 4
                         : math.max(4, 130 * bars[index] / maximum),
                     decoration: BoxDecoration(
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),

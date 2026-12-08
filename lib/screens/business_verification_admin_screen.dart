@@ -112,9 +112,9 @@ class _BusinessVerificationAdminScreenState
     final confirmed = decision == 'approved'
         ? await _confirmApproval(application)
         : true;
-    if (!confirmed) return;
+    if (!mounted || !confirmed) return;
     final reason = decision == 'rejected' ? await _rejectionReason() : null;
-    if (decision == 'rejected' && reason == null) return;
+    if (!mounted || (decision == 'rejected' && reason == null)) return;
     setState(() {
       _workingBusinessId = application.businessId;
       _error = null;
@@ -132,7 +132,9 @@ class _BusinessVerificationAdminScreenState
         SnackBar(
           content: Text(
             decision == 'approved'
-                ? '${application.name} approved for publication.'
+                ? application.registrationRevision != null
+                      ? 'Profile update approved. Access restored for ${application.name}.'
+                      : '${application.name} approved for publication.'
                 : 'Changes requested for ${application.name}.',
           ),
         ),
@@ -153,27 +155,39 @@ class _BusinessVerificationAdminScreenState
     }
   }
 
-  Future<bool> _confirmApproval(BusinessApplication application) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Approve this business?'),
-          content: Text(
-            'This will publish ${application.name} and allow its verified owner to access the business dashboard.',
+  Future<bool> _confirmApproval(BusinessApplication application) async {
+    final isProfileUpdate = application.registrationRevision != null;
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(
+              isProfileUpdate
+                  ? 'Approve this profile update?'
+                  : 'Approve this business?',
+            ),
+            content: Text(
+              isProfileUpdate
+                  ? 'This will publish the updated details for ${application.name} and restore workspace access for its verified owner.'
+                  : 'This will publish ${application.name} and allow its verified owner to access the business dashboard.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(
+                  isProfileUpdate
+                      ? 'Approve and restore access'
+                      : 'Approve and publish',
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Approve and publish'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+        ) ??
+        false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +210,7 @@ class _BusinessVerificationAdminScreenState
       body: SafeArea(
         child: _loading && _applications.isEmpty
             ? const Center(
-                child: CircularProgressIndicator(color: SubberryColors.berry),
+                child: CircularProgressIndicator(color: SubberryColors.action),
               )
             : RefreshIndicator(
                 onRefresh: _loadApplications,
@@ -244,13 +258,13 @@ class _BusinessVerificationAdminScreenState
   Widget _errorPanel() => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF0F0),
+      color: SubberryColors.surface,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_error!, style: const TextStyle(color: Color(0xFF813A45))),
+        Text(_error!, style: const TextStyle(color: SubberryColors.ink)),
         TextButton(
           onPressed: _loading ? null : _loadApplications,
           child: const Text('Retry'),
@@ -282,7 +296,7 @@ class _BusinessVerificationAdminScreenState
             Text(
               application.category,
               style: const TextStyle(
-                color: SubberryColors.berry,
+                color: SubberryColors.action,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -291,6 +305,8 @@ class _BusinessVerificationAdminScreenState
               Text(application.about),
             ],
             const SizedBox(height: 10),
+            if (application.registrationRevision != null)
+              _detail('Application type', 'Profile update'),
             _detail('Owner', application.ownerName),
             _detail('Business email', application.contactEmail),
             _detail('Phone', application.phone),

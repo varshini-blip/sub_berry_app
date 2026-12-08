@@ -15,12 +15,14 @@ class BusinessWorkspaceResolution {
     this.businessId,
     this.business = const {},
     this.message,
+    this.registrationPan,
   });
 
   final BusinessWorkspaceStatus status;
   final String? businessId;
   final Map<String, dynamic> business;
   final String? message;
+  final String? registrationPan;
 
   bool get isTrustedBusinessAccount =>
       businessId != null &&
@@ -69,11 +71,17 @@ class BusinessWorkspaceResolution {
     }
     final businessId = businessIdValue is String ? businessIdValue : null;
     final messageValue = response['message'];
+    final registrationPan = response['registrationPan'];
     return BusinessWorkspaceResolution(
       status: status,
       businessId: businessId,
       business: business,
       message: messageValue is String ? messageValue : null,
+      registrationPan:
+          status == BusinessWorkspaceStatus.approved &&
+              registrationPan is String
+          ? registrationPan
+          : null,
     );
   }
 }

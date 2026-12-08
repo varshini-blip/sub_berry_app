@@ -55,10 +55,10 @@ class MembershipPaymentResultScreen extends StatelessWidget {
         ? Icons.error_rounded
         : Icons.hourglass_top_rounded;
     final color = successful
-        ? const Color(0xFF218653)
+        ? SubberryColors.action
         : failed
-        ? const Color(0xFFB3261E)
-        : SubberryColors.berry;
+        ? SubberryColors.ink
+        : SubberryColors.action;
 
     return Scaffold(
       backgroundColor: SubberryColors.canvas,

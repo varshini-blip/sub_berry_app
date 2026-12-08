@@ -7,27 +7,52 @@ import '../design/subberry_theme.dart';
 import '../services/customer_cart_service.dart';
 import '../services/firestore_repository.dart';
 import '../services/membership_eligibility.dart';
-import '../widgets/brand_components.dart';
+import '../widgets/brand_components.dart' show CustomerTabBackground, businessLogoAsset;
 import '../widgets/membership_eligibility_notice.dart';
 import 'membership_checkout_screen.dart';
 import 'membership_plans_screen.dart';
 import 'payment_method_selection_screen.dart';
 import 'plan_selection_screen.dart';
 
+class _CartSurface extends StatelessWidget {
+  const _CartSurface({required this.body});
+
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: SubberryColors.canvas,
+    body: body,
+  );
+}
+
+typedef CartLoyaltyStreamBuilder = Stream<FirestoreDocument?> Function({
+  required String businessId,
+  required String customerId,
+});
+
 class CartScreen extends StatefulWidget {
   const CartScreen({
     super.key,
+    this.business,
+    this.onOpenBusinessBag,
+    this.onOpenBusinessDiscounts,
     this.planRecordsStreamBuilder,
     this.customerId,
     this.customerSubscriptionsStreamBuilder,
+    this.watchLoyaltyMember,
     this.onViewMyMembership,
     this.onViewBusinessPlans,
   });
 
+  final Business? business;
+  final ValueChanged<Business>? onOpenBusinessBag;
+  final ValueChanged<Business>? onOpenBusinessDiscounts;
   final Stream<List<FirestoreDocument>> Function(String businessId)?
   planRecordsStreamBuilder;
   final String? customerId;
   final CustomerSubscriptionsStreamBuilder? customerSubscriptionsStreamBuilder;
+  final CartLoyaltyStreamBuilder? watchLoyaltyMember;
   final VoidCallback? onViewMyMembership;
   final ValueChanged<Business>? onViewBusinessPlans;
 
@@ -37,6 +62,17 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen> {
   late final MembershipEligibilityController _eligibility;
+
+  Widget? _purchaseJourneyFor(String businessId) {
+    final customerId = widget.customerId;
+    final watch = widget.watchLoyaltyMember;
+    if (customerId == null || watch == null) return null;
+    return _CartPurchaseJourney(
+      businessId: businessId,
+      customerId: customerId,
+      watch: watch,
+    );
+  }
 
   @override
   void initState() {
@@ -62,19 +98,20 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = CustomerCartService.instance;
+    final business = widget.business;
     return AnimatedBuilder(
       animation: cart,
       builder: (context, _) {
         if (cart.isRestoring) {
-          return const Scaffold(
+          return _CartSurface(
             body: SafeArea(
               child: Column(
                 children: [
-                  _CartHeader(itemCount: 0),
-                  Expanded(
+                  _CartHeader(itemCount: 0, businessName: business?.name),
+                  const Expanded(
                     child: Center(
                       child: CircularProgressIndicator(
-                        color: SubberryColors.berry,
+                        color: SubberryColors.action,
                       ),
                     ),
                   ),
@@ -83,15 +120,24 @@ class _CartScreenState extends State<CartScreen> {
             ),
           );
         }
-        final items = cart.items;
+        final customerItems = business == null
+            ? cart.customerItems
+            : cart.customerItems
+                  .where((item) => item.businessId == business.id)
+                  .toList();
+        final testItems = business == null
+            ? cart.testItems
+            : cart.testItems
+                  .where((item) => item.businessId == business.id)
+                  .toList();
+        final items = [...customerItems, ...testItems];
         if (items.isEmpty) {
           return _EmptyCartScreen(
+            businessName: business?.name,
             onContinueShopping: () => _continueShopping(context),
             showStorageWarning: cart.storageError != null,
           );
         }
-        final customerItems = cart.customerItems;
-        final testItems = cart.testItems;
         final customerTotal = customerItems.fold<int>(
           0,
           (total, item) => total + (item.priceInr ?? 0),
@@ -101,23 +147,46 @@ class _CartScreenState extends State<CartScreen> {
           (total, item) => total + (item.priceInr ?? 0),
         );
         final cartTotal = customerTotal + testTotal;
-        return Scaffold(
+        return _CartSurface(
           body: SafeArea(
             child: Column(
               children: [
-                _CartHeader(itemCount: items.length),
+                _CartHeader(
+                  itemCount: items.length,
+                  businessName: business?.name,
+                ),
                 if (cart.storageError != null) const _CartStorageWarning(),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                     children: [
+                      if (business != null &&
+                          widget.onOpenBusinessDiscounts != null)
+                        TextButton.icon(
+                          onPressed: () =>
+                              widget.onOpenBusinessDiscounts!(business),
+                          icon: const Icon(Icons.local_offer_outlined),
+                          label: const Text('My Discounts'),
+                        ),
                       if (customerItems.isNotEmpty)
-                        const _CartSectionHeading(title: 'Memberships'),
+                        const _CartSectionHeading(
+                          title: 'Your handpicked privileges',
+                        ),
                       for (final item in customerItems)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _CartItemTile(
                             item: item,
+                            onOpenBusinessBag:
+                                business == null &&
+                                    widget.onOpenBusinessBag != null
+                                ? () => widget.onOpenBusinessBag!(
+                                    _cartBusinessForItem(item),
+                                  )
+                                : null,
+                            purchaseJourney: _purchaseJourneyFor(
+                              item.businessId,
+                            ),
                             eligibility: _eligibility.resultFor(
                               item.businessId,
                               isDemoBusiness: isCartTestBusiness(
@@ -190,7 +259,7 @@ class _CartScreenState extends State<CartScreen> {
                         child: OutlinedButton.icon(
                           onPressed: () => _continueShopping(context),
                           icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                          label: const Text('Continue Shopping'),
+                          label: const Text('discover More Perks'),
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -223,7 +292,7 @@ class _CartScreenState extends State<CartScreen> {
                         ),
                       SizedBox(
                         width: double.infinity,
-                        height: 48,
+                        height: 52,
                         child: FilledButton(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
@@ -237,9 +306,12 @@ class _CartScreenState extends State<CartScreen> {
                                       item,
                                       selection,
                                       onViewMySubscriptions:
-                                          item.planId == businessBasicPlanRecord.id &&
+                                          item.planId ==
+                                                  businessBasicPlanRecord.id &&
                                               widget.onViewBusinessPlans != null
-                                          ? () => widget.onViewBusinessPlans!(_cartBusinessForItem(item))
+                                          ? () => widget.onViewBusinessPlans!(
+                                              _cartBusinessForItem(item),
+                                            )
                                           : widget.onViewMyMembership,
                                       onContinueShopping: () =>
                                           _continueShopping(context),
@@ -251,13 +323,34 @@ class _CartScreenState extends State<CartScreen> {
                               ),
                             ),
                           ),
-                          child: Text(
-                            items.every(
-                                  (item) =>
-                                      item.planId == businessBasicPlanRecord.id,
-                                )
-                                ? 'Subscribe'
-                                : 'Proceed to Checkout',
+                          style: FilledButton.styleFrom(
+                            backgroundColor: SubberryColors.accent,
+                            foregroundColor: SubberryColors.ink,
+                            elevation: 3,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.credit_card_outlined, size: 22),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  items.every(
+                                        (item) =>
+                                            item.planId ==
+                                            businessBasicPlanRecord.id,
+                                      )
+                                      ? 'unlock my Perks'
+                                      : 'Proceed to Checkout',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.chevron_right_rounded, size: 20),
+                            ],
                           ),
                         ),
                       ),
@@ -274,9 +367,10 @@ class _CartScreenState extends State<CartScreen> {
 }
 
 class _CartHeader extends StatelessWidget {
-  const _CartHeader({required this.itemCount});
+  const _CartHeader({required this.itemCount, this.businessName});
 
   final int itemCount;
+  final String? businessName;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -286,30 +380,42 @@ class _CartHeader extends StatelessWidget {
         IconButton(
           tooltip: 'Go back',
           onPressed: () => Navigator.of(context).maybePop(),
+          color: SubberryColors.action,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         const SizedBox(width: 4),
         Expanded(
           child: Text(
-            'My Cart',
+            businessName == null ? 'My Berry bag' : '$businessName Berry Bag',
             style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
+                ?.copyWith(fontSize: 22, fontWeight: FontWeight.w800),
           ),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: SubberryColors.lavender,
+            color: SubberryColors.surface,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            child: Text(
-              '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
-              style: const TextStyle(
-                color: SubberryColors.aubergine,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 18,
+                  color: SubberryColors.action,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  '$itemCount ${itemCount == 1 ? 'pass' : 'passes'}',
+                  style: const TextStyle(
+                    color: SubberryColors.action,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -326,17 +432,19 @@ class _EmptyCartScreen extends StatelessWidget {
   const _EmptyCartScreen({
     required this.onContinueShopping,
     required this.showStorageWarning,
+    this.businessName,
   });
 
   final VoidCallback onContinueShopping;
   final bool showStorageWarning;
+  final String? businessName;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => _CartSurface(
     body: SafeArea(
       child: Column(
         children: [
-          const _CartHeader(itemCount: 0),
+          _CartHeader(itemCount: 0, businessName: businessName),
           Expanded(
             child: Center(
               child: SingleChildScrollView(
@@ -347,7 +455,7 @@ class _EmptyCartScreen extends StatelessWidget {
                     const Icon(
                       Icons.shopping_cart_outlined,
                       size: 48,
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -368,7 +476,7 @@ class _EmptyCartScreen extends StatelessWidget {
                     const SizedBox(height: 18),
                     FilledButton(
                       onPressed: onContinueShopping,
-                      child: const Text('Continue Shopping'),
+                      child: const Text('discover More Perks'),
                     ),
                   ],
                 ),
@@ -392,7 +500,7 @@ class _CartStorageWarning extends StatelessWidget {
       'Changes may not be available after restarting the app.',
       textAlign: TextAlign.center,
       style: TextStyle(
-        color: SubberryColors.aubergine,
+        color: SubberryColors.ink,
         fontSize: 12,
         height: 1.35,
       ),
@@ -435,15 +543,15 @@ class _OrderSummary extends StatelessWidget {
                 'Order Summary',
                 style: TextStyle(
                   color: SubberryColors.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
             if (testItems.isNotEmpty)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: SubberryColors.lavender,
+                  color: SubberryColors.surface,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Padding(
@@ -451,7 +559,7 @@ class _OrderSummary extends StatelessWidget {
                   child: Text(
                     'Demo Mode',
                     style: TextStyle(
-                      color: SubberryColors.aubergine,
+                      color: SubberryColors.ink,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -478,7 +586,7 @@ class _OrderSummary extends StatelessWidget {
           child: Divider(height: 1, color: SubberryColors.line),
         ),
         _OrderSummaryAmount(
-          label: 'Cart Total',
+          label: 'Total to Unlock',
           amount: cartTotal,
           emphasize: true,
         ),
@@ -562,7 +670,7 @@ class _OrderSummaryAmount extends StatelessWidget {
           label,
           style: TextStyle(
             color: emphasize ? SubberryColors.ink : SubberryColors.muted,
-            fontSize: emphasize ? 15 : 12,
+            fontSize: emphasize ? 19 : 12,
             fontWeight: emphasize ? FontWeight.w800 : FontWeight.w500,
           ),
         ),
@@ -571,8 +679,8 @@ class _OrderSummaryAmount extends StatelessWidget {
         '₹$amount',
         key: ValueKey('cart-summary-amount-$label'),
         style: TextStyle(
-          color: emphasize ? SubberryColors.aubergine : SubberryColors.ink,
-          fontSize: emphasize ? 18 : 12,
+          color: emphasize ? SubberryColors.ink : SubberryColors.ink,
+          fontSize: emphasize ? 22 : 12,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -591,10 +699,9 @@ class _CartSectionHeading extends StatelessWidget {
     child: Text(
       title,
       style: const TextStyle(
-        color: SubberryColors.berry,
-        fontSize: 10,
+        color: SubberryColors.action,
+        fontSize: 16,
         fontWeight: FontWeight.w800,
-        letterSpacing: .5,
       ),
     ),
   );
@@ -671,7 +778,7 @@ Business _cartBusinessForItem(CustomerCartItem item) {
       rating: '',
       offer: '',
       imageUrl: item.imageUrl,
-      tint: SubberryColors.lavender,
+      tint: SubberryColors.surface,
       icon: Icons.storefront_rounded,
       address: '',
       monthlyPrice: 0,
@@ -720,19 +827,23 @@ class _CartItemTile extends StatelessWidget {
   const _CartItemTile({
     required this.item,
     required this.eligibility,
+    this.purchaseJourney,
     required this.onRemove,
     required this.onSubscribe,
     required this.onChangePlan,
     this.onViewMyMembership,
+    this.onOpenBusinessBag,
     this.onRetryEligibility,
   });
 
   final CustomerCartItem item;
   final MembershipEligibilityResult eligibility;
+  final Widget? purchaseJourney;
   final VoidCallback onRemove;
   final VoidCallback onSubscribe;
   final VoidCallback onChangePlan;
   final VoidCallback? onViewMyMembership;
+  final VoidCallback? onOpenBusinessBag;
   final VoidCallback? onRetryEligibility;
 
   @override
@@ -787,6 +898,17 @@ class _CartItemTile extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (eligibility.status ==
+                          MembershipEligibilityStatus.activeMembership &&
+                      !item.isTestPlan)
+                    const Tooltip(
+                      message: 'Active membership',
+                      child: Icon(
+                        Icons.check_circle,
+                        size: 20,
+                        color: SubberryColors.action,
+                      ),
+                    ),
                   IconButton(
                     tooltip:
                         'Remove cart item ${item.planName ?? item.businessName}',
@@ -798,72 +920,93 @@ class _CartItemTile extends StatelessWidget {
               ),
               if (!item.isBusinessEntry) ...[
                 const SizedBox(height: 12),
-                Text(
-                  item.planName ?? 'Membership',
-                  key: ValueKey(
-                    'cart-plan-title-${item.businessId}-${item.planId}',
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: SubberryColors.surface,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  style: const TextStyle(
-                    color: SubberryColors.ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 7,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (billingPeriod != null)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: SubberryColors.lavender,
-                          borderRadius: BorderRadius.circular(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.planName ?? 'Membership',
+                        key: ValueKey(
+                          'cart-plan-title-${item.businessId}-${item.planId}',
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          child: Text(
-                            billingPeriod,
+                        style: const TextStyle(
+                          color: SubberryColors.ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 7,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (billingPeriod != null)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: SubberryColors.surface,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
+                                child: Text(
+                                  billingPeriod,
+                                  style: const TextStyle(
+                                    color: SubberryColors.ink,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Text(
+                            '${item.validity ?? 'Duration not specified'} · ₹${item.priceInr ?? 0}',
                             style: const TextStyle(
-                              color: SubberryColors.aubergine,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              color: SubberryColors.ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
+                        ],
+                      ),
+                      if (item.benefits.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          item.benefits.join(' · '),
+                          style: const TextStyle(
+                            color: SubberryColors.muted,
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
                         ),
-                      ),
-                    Text(
-                      '${item.validity ?? 'Duration not specified'} · ₹${item.priceInr ?? 0}',
-                      style: const TextStyle(
-                        color: SubberryColors.aubergine,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                if (item.benefits.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    item.benefits.join(' · '),
-                    style: const TextStyle(
-                      color: SubberryColors.muted,
-                      fontSize: 12,
-                      height: 1.35,
-                    ),
+                      ],
+                    ],
                   ),
-                ],
+                ),
+                ?purchaseJourney,
                 MembershipEligibilityNotice(
                   result: eligibility,
                   businessName: item.businessName,
+                  pendingTitle: 'Unlock Pending',
                   onRetry: onRetryEligibility,
                   onViewMyMembership: onViewMyMembership,
+                  boxed: false,
                 ),
                 const SizedBox(height: 5),
+                if (onOpenBusinessBag != null)
+                  TextButton(
+                    onPressed: onOpenBusinessBag,
+                    child: const Text('Open Business Bag'),
+                  ),
                 Row(
                   children: [
                     if (item.planId != businessBasicPlanRecord.id)
@@ -878,7 +1021,7 @@ class _CartItemTile extends StatelessWidget {
                         child: Text(
                           'DEMO PLAN',
                           style: TextStyle(
-                            color: SubberryColors.aubergine,
+                            color: SubberryColors.ink,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -895,6 +1038,110 @@ class _CartItemTile extends StatelessWidget {
   }
 }
 
+class _CartPurchaseJourney extends StatefulWidget {
+  const _CartPurchaseJourney({
+    required this.businessId,
+    required this.customerId,
+    required this.watch,
+  });
+
+  final String businessId;
+  final String customerId;
+  final CartLoyaltyStreamBuilder watch;
+
+  @override
+  State<_CartPurchaseJourney> createState() => _CartPurchaseJourneyState();
+}
+
+class _CartPurchaseJourneyState extends State<_CartPurchaseJourney> {
+  late var _loyaltyStream = _watchLoyalty();
+
+  Stream<FirestoreDocument?> _watchLoyalty() => widget.watch(
+    businessId: widget.businessId,
+    customerId: widget.customerId,
+  );
+
+  @override
+  void didUpdateWidget(covariant _CartPurchaseJourney oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.businessId != oldWidget.businessId ||
+        widget.customerId != oldWidget.customerId ||
+        widget.watch != oldWidget.watch) {
+      _loyaltyStream = _watchLoyalty();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<FirestoreDocument?>(
+    stream: _loyaltyStream,
+    builder: (context, snapshot) {
+      final record = snapshot.data?.data;
+      if (record == null ||
+          snapshot.hasError ||
+          snapshot.connectionState == ConnectionState.waiting) {
+        return const SizedBox.shrink();
+      }
+      final tier = (record['currentTier'] ?? record['tier'])?.toString().trim();
+      final paise = record['qualifyingSpendPaise'] ?? record['spendPaise'];
+      final rupees = record['qualifyingSpendInr'];
+      final spend = paise is num
+          ? paise / 100
+          : rupees is num
+          ? rupees
+          : null;
+      final hasSpend = spend != null && spend.isFinite && spend >= 0;
+      final hasTier = tier != null && tier.isNotEmpty;
+      if (!hasSpend && !hasTier) return const SizedBox.shrink();
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: SubberryColors.surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Your Purchase Journey',
+              style: TextStyle(
+                color: SubberryColors.action,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (hasSpend)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '\u20b9${spend.toStringAsFixed(spend == spend.roundToDouble() ? 0 : 2)}',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const Text('Total Qualifying Spend'),
+                    ],
+                  ),
+                if (hasTier)
+                  Chip(
+                    backgroundColor: SubberryColors.surface,
+                    avatar: const Icon(Icons.emoji_events_outlined, size: 18),
+                    label: Text('$tier Tier'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 class _CartBusinessLogo extends StatelessWidget {
   const _CartBusinessLogo({required this.item});
 
@@ -903,7 +1150,10 @@ class _CartBusinessLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final imageUrl = item.imageUrl.trim();
-    final image = imageUrl.isEmpty
+    final logoAsset = businessLogoAsset(item.businessName);
+    final image = logoAsset != null
+        ? Image.asset(logoAsset, fit: BoxFit.cover, excludeFromSemantics: true)
+        : imageUrl.isEmpty
         ? null
         : Image.network(
             imageUrl,
@@ -911,23 +1161,21 @@ class _CartBusinessLogo extends StatelessWidget {
             width: 48,
             height: 48,
             fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => const Icon(
-              Icons.storefront_rounded,
-              color: SubberryColors.berry,
-            ),
+            errorBuilder: (context, error, stackTrace) =>
+                const Icon(Icons.storefront_rounded, color: SubberryColors.action),
           );
     return Container(
-      width: 48,
-      height: 48,
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
-        color: SubberryColors.lavender,
+        color: SubberryColors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       child:
           image ??
-          const Icon(Icons.storefront_rounded, color: SubberryColors.berry),
+          const Icon(Icons.storefront_rounded, color: SubberryColors.action),
     );
   }
 }
@@ -981,7 +1229,7 @@ class NotificationsScreen extends StatelessWidget {
               Text(
                 'YOUR UPDATES',
                 style: TextStyle(
-                  color: SubberryColors.berry,
+                  color: SubberryColors.action,
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.4,
@@ -1009,7 +1257,7 @@ class NotificationsScreen extends StatelessWidget {
                       children: [
                         const Icon(
                           Icons.notifications_active_outlined,
-                          color: SubberryColors.berry,
+                          color: SubberryColors.action,
                           size: 19,
                         ),
                         const SizedBox(width: 10),
@@ -1142,8 +1390,23 @@ class TransactionsScreen extends StatefulWidget {
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
   final _searchController = TextEditingController();
+  late Stream<List<FirestoreDocument>>? _transactions = _watchTransactions();
   String _statusFilter = 'All';
   String _dateFilter = 'All dates';
+
+  Stream<List<FirestoreDocument>>? _watchTransactions() {
+    final uid = widget.customerId;
+    return uid == null ? null : widget.repository.watchCustomerTransactions(uid);
+  }
+
+  @override
+  void didUpdateWidget(covariant TransactionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.customerId != widget.customerId ||
+        oldWidget.repository != widget.repository) {
+      _transactions = _watchTransactions();
+    }
+  }
 
   @override
   void dispose() {
@@ -1190,7 +1453,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      CustomerTabBackground(child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     final uid = widget.customerId;
     if (uid == null) {
       return const SafeArea(
@@ -1202,7 +1468,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       );
     }
     return StreamBuilder<List<FirestoreDocument>>(
-      stream: widget.repository.watchCustomerTransactions(uid),
+      stream: _transactions,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return const SafeArea(
@@ -1246,26 +1512,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         children: [
           Text(
-            'YOUR ACTIVITY',
-            style: TextStyle(
-              color: SubberryColors.berry,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
             name == null || name.isEmpty
                 ? 'My transactions'
                 : '$name’s transactions',
             style: Theme.of(context).textTheme.headlineLarge
                 ?.copyWith(fontSize: 28),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Your payment history, discounts and receipts.',
-            style: TextStyle(color: SubberryColors.muted, fontSize: 12),
           ),
           const SizedBox(height: 17),
           TextField(
@@ -1273,7 +1524,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: 'Search ID, purchase or business',
-              prefixIcon: const Icon(Icons.search_rounded),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: SubberryColors.action,
+              ),
               isDense: true,
               filled: true,
               fillColor: SubberryColors.paper,
@@ -1511,7 +1765,7 @@ class _CustomerTransactionCard extends StatelessWidget {
                 const Icon(
                   Icons.payments_outlined,
                   size: 15,
-                  color: SubberryColors.violet,
+                  color: SubberryColors.action,
                 ),
                 const SizedBox(width: 5),
                 Text(
@@ -1536,7 +1790,7 @@ class _CustomerTransactionCard extends StatelessWidget {
               child: Text(
                 'View receipt  ›',
                 style: TextStyle(
-                  color: SubberryColors.berry,
+                  color: SubberryColors.action,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1568,7 +1822,7 @@ class _TransactionDatum extends StatelessWidget {
       Text(
         value,
         style: TextStyle(
-          color: emphasize ? SubberryColors.berry : SubberryColors.ink,
+          color: emphasize ? SubberryColors.action : SubberryColors.ink,
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
@@ -1584,16 +1838,16 @@ class _PaymentStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (label) {
-      'Successful' => const Color(0xFF287A54),
-      'Pending' => const Color(0xFF9A650A),
-      'Failed' => const Color(0xFFAA4554),
-      _ => SubberryColors.berry,
+      'Successful' => SubberryColors.action,
+      'Pending' => SubberryColors.muted,
+      'Failed' => SubberryColors.ink,
+      _ => SubberryColors.action,
     };
     final background = switch (label) {
-      'Successful' => const Color(0xFFE6F4EC),
-      'Pending' => const Color(0xFFFFF3D9),
-      'Failed' => const Color(0xFFFFE9EC),
-      _ => SubberryColors.lavender,
+      'Successful' => SubberryColors.selection,
+      'Pending' => SubberryColors.surface,
+      'Failed' => SubberryColors.surface,
+      _ => SubberryColors.selection,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -1754,7 +2008,7 @@ class HelpSupportScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: SubberryColors.lavender,
+              color: SubberryColors.selection,
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Text(
@@ -1801,7 +2055,7 @@ class LegalDocumentScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: SubberryColors.lavender,
+              color: SubberryColors.selection,
               borderRadius: BorderRadius.circular(18),
             ),
             child: Text(
@@ -1832,7 +2086,7 @@ class NeighbourhoodScreen extends StatelessWidget {
           Text(
             'DEFAULT LOCATION',
             style: TextStyle(
-              color: SubberryColors.berry,
+              color: SubberryColors.action,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.4,
@@ -1848,7 +2102,10 @@ class NeighbourhoodScreen extends StatelessWidget {
             ),
             child: const Row(
               children: [
-                Icon(Icons.location_on_outlined, color: SubberryColors.berry),
+                Icon(
+                  Icons.location_on_outlined,
+                  color: SubberryColors.action,
+                ),
                 SizedBox(width: 11),
                 Expanded(
                   child: Text(
@@ -1937,7 +2194,7 @@ class _SettingsAction extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             side: const BorderSide(color: SubberryColors.line),
           ),
-          leading: Icon(icon, color: SubberryColors.berry),
+          leading: Icon(icon, color: SubberryColors.action),
           title: Text(title),
           subtitle: Text(subtitle),
           trailing: const Icon(Icons.chevron_right_rounded),
@@ -1974,8 +2231,6 @@ class _UtilityEmptyScreen extends StatelessWidget {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
-                  const SizedBox(width: 4),
-                  const BrandLockup(compact: true),
                 ],
               ),
             ),
@@ -2014,10 +2269,10 @@ class _EmptyState extends StatelessWidget {
           width: 68,
           height: 68,
           decoration: BoxDecoration(
-            color: SubberryColors.lavender,
+            color: SubberryColors.selection,
             borderRadius: BorderRadius.circular(22),
           ),
-          child: Icon(icon, color: SubberryColors.berry, size: 29),
+          child: Icon(icon, color: SubberryColors.action, size: 29),
         ),
         const SizedBox(height: 17),
         if (title != null) ...[

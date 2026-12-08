@@ -5,6 +5,11 @@ import '../data/mock_data.dart';
 import '../models/business_management.dart';
 import 'auth_service.dart';
 
+const _hiddenDiscoveryBusinessIds = {
+  '7spiHppT5TAF9aCe27t0', // exceloe
+  'ntMEJUhbke6OKqeUhVdo', // tatagroups
+};
+
 const businessBasicPlanRecord = FirestoreDocument(
   id: 'subberry-business-basic',
   data: {
@@ -149,6 +154,7 @@ class FirestoreRepository implements CustomerDataRepository {
     final documents = snapshot.docs
         .where(
           (document) =>
+              !_hiddenDiscoveryBusinessIds.contains(document.id) &&
               document.data()['name'] is String &&
               (document.data()['name'] as String).trim().isNotEmpty &&
               document.data()['category'] is String &&
@@ -244,6 +250,7 @@ class FirestoreRepository implements CustomerDataRepository {
     final published = documents
         .where(
           (document) =>
+              !_hiddenDiscoveryBusinessIds.contains(document.id) &&
               document.exists &&
               document.data()?['published'] == true &&
               document.data()?['name'] is String &&
@@ -301,6 +308,7 @@ class FirestoreRepository implements CustomerDataRepository {
     final publishedDocuments = documents
         .where(
           (document) =>
+              !_hiddenDiscoveryBusinessIds.contains(document.id) &&
               document.data()['name'] is String &&
               (document.data()['name'] as String).trim().isNotEmpty &&
               document.data()['category'] is String &&
@@ -514,7 +522,10 @@ class FirestoreRepository implements CustomerDataRepository {
         .where('customerId', isEqualTo: customerId)
         .get(const GetOptions(source: Source.server));
     return snapshot.docs
-        .map((document) => FirestoreDocument(id: document.id, data: document.data()))
+        .map(
+          (document) =>
+              FirestoreDocument(id: document.id, data: document.data()),
+        )
         .toList();
   }
 
@@ -676,13 +687,16 @@ class FirestoreRepository implements CustomerDataRepository {
 
   Future<List<FirestoreDocument>> loadPublishedDiscounts({
     String? customerId,
+    String? businessId,
   }) async {
     final database = await _authService.firestore;
-    final businesses = await database
+    var query = database
         .collection('businesses')
-        .where('published', isEqualTo: true)
-        .limit(100)
-        .get();
+        .where('published', isEqualTo: true);
+    if (businessId != null) {
+      query = query.where(FieldPath.documentId, isEqualTo: businessId);
+    }
+    final businesses = await query.limit(100).get();
     final snapshots = await Future.wait(
       businesses.docs.map(
         (business) =>
@@ -791,10 +805,21 @@ class FirestoreRepository implements CustomerDataRepository {
     );
   }
 
-  Stream<List<FirestoreDocument>> watchBusinessPlans(String businessId) async* {
+  Stream<List<FirestoreDocument>> watchBusinessPlans(
+    String businessId, {
+    bool includePurchaseMemberships = false,
+  }) async* {
     final database = await _authService.firestore;
     yield* _watchRecords(
       database.collection('businesses').doc(businessId).collection('plans'),
+    ).map(
+      (records) => includePurchaseMemberships
+          ? records
+          : records
+                .where(
+                  (record) => record.data['planType'] != purchaseMembershipPlanType,
+                )
+                .toList(growable: false),
     );
   }
 
@@ -810,15 +835,7 @@ class FirestoreRepository implements CustomerDataRepository {
         .collection('plans')
         .doc(planId)
         .set({
-          'name': plan.name,
-          'pricePaise': plan.price * 100,
-          'currency': 'INR',
-          'billingPeriod': plan.billingPeriod,
-          'duration': plan.duration,
-          'description': plan.description,
-          'benefits': plan.benefits,
-          'branches': plan.branches,
-          'enabled': plan.enabled,
+          ...plan.toFirestore(),
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
   }
@@ -876,6 +893,15 @@ class FirestoreRepository implements CustomerDataRepository {
               ? FirestoreDocument(id: document.id, data: document.data()!)
               : null,
         );
+  }
+
+  Stream<Map<String, dynamic>?> watchStandardMembershipLevels() async* {
+    final database = await _authService.firestore;
+    yield* database
+        .collection('membershipLevels')
+        .doc('standard')
+        .snapshots()
+        .map((snapshot) => snapshot.data());
   }
 
   Stream<List<FirestoreDocument>> watchBusinessLoyaltyMembers(

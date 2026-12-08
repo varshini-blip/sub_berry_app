@@ -5,6 +5,91 @@ import 'package:sub_berry_app/models/business_management.dart';
 import 'package:sub_berry_app/services/firestore_repository.dart';
 
 void main() {
+  test('level-up requires four distinct qualifying payments within one window', () {
+    Map<String, dynamic> payment(
+      String customer,
+      String day, [
+      Map<String, Object> overrides = const {},
+    ]) => {
+      'customerId': customer,
+      'businessId': 'business-1',
+      'status': 'captured',
+      'paymentVerificationStatus': 'verified',
+      'amountPaise': 50000,
+      'createdAt': '2025-${day}T12:00:00Z',
+      ...overrides,
+    };
+
+    final counts = membershipLevelUpPurchaseCounts(
+      businessId: 'business-1',
+      terms: (
+        basePricePaise: 29950,
+        validity: (value: 1, unit: MembershipDurationUnit.years),
+        minimumPurchases: 4,
+        levelUpPeriod: (value: 1, unit: MembershipDurationUnit.months),
+        minimumBillPaise: 50000,
+        expiryRule: null,
+        failureRule: null,
+      ),
+      transactions: {
+        'a0': payment('alice', '01-01'),
+        'a1': payment('alice', '01-31'),
+        'a2': payment('alice', '02-10'),
+        'a3': payment('alice', '02-20'),
+        'a4': payment('alice', '02-28'),
+        'b1': payment('bob', '01-31', {'paymentId': 'bob-payment-1'}),
+        'b1-duplicate': payment('bob', '01-31', {'paymentId': 'bob-payment-1'}),
+        'b2': payment('bob', '02-10'),
+        'b3': payment('bob', '02-20'),
+        'b4-late': payment('bob', '02-28', {'createdAt': '2025-02-28T12:00:01Z'}),
+        'b5-small': payment('bob', '02-26', {'amountPaise': 49999}),
+        'b6-refunded': payment('bob', '02-26', {'amountRefundedPaise': 1}),
+        'b7-pending': payment('bob', '02-26', {'paymentVerificationStatus': 'pending'}),
+        'b8-subscription': payment('bob', '02-26', {'type': 'merchant_subscription'}),
+        'b9-other-business': payment('bob', '02-26', {'businessId': 'another'}),
+      },
+    );
+
+    expect(counts, {'alice': 4, 'bob': 3});
+  });
+
+  test('existing membership validity and level-up periods keep their units', () {
+    const data = {
+      'planType': purchaseMembershipPlanType,
+      'basePricePaise': 29950,
+      'validityYears': 1,
+      'minimumPurchases': 2,
+      'levelUpPeriodDays': 90,
+      'minimumBillPaise': 50000,
+    };
+    final plan = BusinessMembershipPlan.fromFirestore(
+      id: 'existing-membership',
+      data: data,
+    );
+
+    expect(plan.isPurchaseMembership, isTrue);
+    expect(plan.levelUpTerms?.validity, (
+      value: 1,
+      unit: MembershipDurationUnit.years,
+    ));
+    expect(plan.levelUpTerms?.levelUpPeriod, (
+      value: 90,
+      unit: MembershipDurationUnit.days,
+    ));
+    expect(plan.levelUpTerms?.expiryRule, isNull);
+    expect(plan.levelUpTerms?.failureRule, isNull);
+
+    final previousReset = BusinessMembershipPlan.fromFirestore(
+      id: plan.id,
+      data: {...data, 'failureRule': 'resetProgress'},
+    );
+    expect(
+      previousReset.levelUpTerms?.failureRule,
+      LevelUpFailureRule.returnToPreviousLevel,
+    );
+    expect(previousReset.toFirestore()['failureRule'], 'returnToPreviousLevel');
+  });
+
   test('Business Firestore mapping keeps shared fields and UI defaults', () {
     final business = Business.fromFirestore(
       id: 'oro-coffee',

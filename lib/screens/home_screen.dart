@@ -25,8 +25,9 @@ class HomeScreen extends StatefulWidget {
     required this.onSearch,
     required this.onCategorySelected,
     required this.onCart,
+    this.onBusinessBag,
+    this.onBusinessDiscounts,
     required this.onNotifications,
-    required this.onBusinessTap,
     this.onProfile,
     this.businessesStream,
     this.trendingBusinessesStream,
@@ -37,7 +38,6 @@ class HomeScreen extends StatefulWidget {
     this.customerBusinessesLoader,
     this.basicMembershipStream,
     this.customerSubscriptionsStream,
-    this.customerTransactionsStream,
     this.onCustomerQuickLink,
     this.isBusinessAccount = false,
   });
@@ -46,9 +46,10 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onSearch;
   final ValueChanged<String> onCategorySelected;
   final VoidCallback onCart;
+  final ValueChanged<Business>? onBusinessBag;
+  final ValueChanged<Business>? onBusinessDiscounts;
   final VoidCallback onNotifications;
   final VoidCallback? onProfile;
-  final ValueChanged<Business> onBusinessTap;
   final Stream<List<Business>>? businessesStream;
   final Stream<List<Business>>? trendingBusinessesStream;
   final VoidCallback? onRetryBusinesses;
@@ -58,7 +59,6 @@ class HomeScreen extends StatefulWidget {
   final CustomerBusinessesLoader? customerBusinessesLoader;
   final Stream<FirestoreDocument?>? basicMembershipStream;
   final Stream<List<FirestoreDocument>>? customerSubscriptionsStream;
-  final Stream<List<FirestoreDocument>>? customerTransactionsStream;
   final ValueChanged<CustomerQuickLink>? onCustomerQuickLink;
   final bool isBusinessAccount;
 
@@ -76,7 +76,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _trendingBusinessGeneration = 0;
   bool _receivedBusinessSnapshot = false;
   bool _receivedTrendingBusinessSnapshot = false;
-  Stream<List<FirestoreDocument>>? _membershipStream;
   List<Business> _liveBusinesses = const [];
   List<Business> _trendingBusinesses = const [];
   List<Business> _customerBusinesses = const [];
@@ -95,8 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _membershipStream = _createMembershipStream()?.asBroadcastStream();
-    _listenToMembership(_membershipStream);
+    _listenToMembership(_createMembershipStream());
     _listenToBusinesses(widget.businessesStream);
     _listenToTrendingBusinesses(widget.trendingBusinessesStream);
   }
@@ -115,13 +113,13 @@ class _HomeScreenState extends State<HomeScreen> {
         oldWidget.customerSubscriptionsStream !=
             widget.customerSubscriptionsStream ||
         oldWidget.isBusinessAccount != widget.isBusinessAccount) {
-      _membershipStream = _createMembershipStream()?.asBroadcastStream();
-      _listenToMembership(_membershipStream);
+      _listenToMembership(_createMembershipStream());
     }
     if (oldWidget.customerId != widget.customerId ||
         oldWidget.customerUsageLoader != widget.customerUsageLoader ||
         oldWidget.customerBusinessesLoader != widget.customerBusinessesLoader ||
         oldWidget.isBusinessAccount != widget.isBusinessAccount) {
+      _customerActivityGeneration++;
       _businessUsage = const {};
       _customerBusinesses = const [];
       _customerActivityError = null;
@@ -502,11 +500,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  List<Widget> _businessFeed() {
+  Widget _businessFeed() {
     return switch (_selectedTab) {
       _HomeFeedTab.newest => _businessFeedState(
         businesses: _liveBusinesses,
-        badge: 'JUST ADDED',
         isLoading: _isLoadingBusinesses,
         error: _businessLoadError,
         emptyMessage: 'No new businesses are available yet.',
@@ -536,7 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
     };
   }
 
-  List<Widget> _mostUsedFeed() {
+  Widget _mostUsedFeed() {
     if (widget.isBusinessAccount) {
       return _emptyFeed('Usage rankings are available to customer accounts.');
     }
@@ -547,8 +544,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return _loadingFeed();
     }
     if (_customerActivityError != null) {
-      return [
-        Padding(
+      return SliverToBoxAdapter(
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Column(
             children: [
@@ -569,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-      ];
+      );
     }
     return _businessFeedState(
       businesses: _mostUsedBusinesses,
@@ -580,9 +577,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  List<Widget> _businessFeedState({
+  Widget _businessFeedState({
     required List<Business> businesses,
-    required String badge,
+    String? badge,
     required bool isLoading,
     required String emptyMessage,
     Object? error,
@@ -592,8 +589,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     if (isLoading) return _loadingFeed();
     if (error != null) {
-      return [
-        Padding(
+      return SliverToBoxAdapter(
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Column(
             children: [
@@ -616,31 +613,35 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-      ];
+      );
     }
     if (businesses.isEmpty) return _emptyFeed(emptyMessage);
-    return [
-      for (final business in businesses)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: BusinessFeedCard(
-            business: business,
-            badge: badge,
-            showMemberBenefits: _membershipRecords.any(
-              (record) => hasActiveBusinessMembership(
-                record.data,
-                business.id,
-                DateTime.now(),
-              ),
-            ),
-            onTap: () => widget.onBusinessTap(business),
-            planActionLabel: 'Add to Cart',
-            onChoosePlan: showPlanAction
-                ? () => _addBusinessBasicToCart(business)
-                : null,
-          ),
-        ),
-    ];
+    final now = DateTime.now();
+    return SliverList.separated(
+      itemCount: businesses.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final business = businesses[index];
+        final hasMembership = _membershipRecords.any(
+          (record) =>
+              hasActiveBusinessMembership(record.data, business.id, now),
+        );
+        return BusinessFeedCard(
+          key: ValueKey(business.id),
+          business: business,
+          badge: badge,
+          showMemberBenefits: hasMembership,
+          planActionLabel: hasMembership ? 'My Discounts' : 'Berry It',
+          onChoosePlan:
+              showPlanAction &&
+                  (!hasMembership ||
+                      widget.onBusinessDiscounts != null ||
+                      widget.onCustomerQuickLink != null)
+              ? () => _addBusinessBasicToCart(business)
+              : null,
+        );
+      },
+    );
   }
 
   Future<void> _addBusinessBasicToCart(Business business) async {
@@ -648,7 +649,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_membershipRecords.any(
       (record) => hasActiveBusinessMembership(record.data, business.id, now),
     )) {
-      widget.onBusinessTap(business);
+      final openDiscounts = widget.onBusinessDiscounts;
+      if (openDiscounts != null) {
+        openDiscounts(business);
+      } else {
+        widget.onCustomerQuickLink?.call(CustomerQuickLink.discounts);
+      }
       return;
     }
     final data = businessBasicPlanRecord.data;
@@ -670,7 +676,9 @@ class _HomeScreenState extends State<HomeScreen> {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Replace cart selection?'),
-          content: Text('Add the ₹100 Basic Subscription for ${business.name}.'),
+          content: Text(
+            'Add the ₹100 Basic Subscription for ${business.name}.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -686,31 +694,57 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted || replace != true) return;
       result = cart.replacePlan(item);
     }
+    final isDuplicate = result == CustomerCartAddResult.duplicate;
     final message = switch (result) {
       CustomerCartAddResult.added ||
       CustomerCartAddResult.replaced => '${business.name} added to your cart.',
-      CustomerCartAddResult.duplicate => '${business.name} is already in your cart.',
+      CustomerCartAddResult.duplicate =>
+        '${business.name} is in your Berry Bag.',
       _ => 'Could not add this subscription. Please try again.',
     };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(message),
-        persist: false,
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 76),
-        action: SnackBarAction(label: 'View Cart', onPressed: widget.onCart),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: isDuplicate
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Already Picked!',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Text(message),
+                  ],
+                )
+              : Text(message),
+          persist: false,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 76),
+          action: SnackBarAction(
+            label: isDuplicate ? 'Open Bag' : 'View Cart',
+            onPressed: () {
+              final openBag = widget.onBusinessBag;
+              if (openBag != null) {
+                openBag(business);
+              } else {
+                widget.onCart();
+              }
+            },
+          ),
+        ),
+      );
   }
 
-  List<Widget> _loadingFeed() => const [
-    Padding(
+  Widget _loadingFeed() => const SliverToBoxAdapter(
+    child: Padding(
       padding: EdgeInsets.symmetric(vertical: 36),
       child: Center(
-        child: CircularProgressIndicator(color: SubberryColors.berry),
+        child: CircularProgressIndicator(color: SubberryColors.action),
       ),
     ),
-  ];
+  );
 
   String _activityErrorMessage(Object error) {
     if (error is FirebaseException) {
@@ -726,28 +760,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Your business activity could not be loaded. Please retry.';
   }
 
-  List<Widget> _emptyFeed(String message) => [
-    Padding(
+  Widget _emptyFeed(String message) => SliverToBoxAdapter(
+    child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Text(
         message,
         style: const TextStyle(color: SubberryColors.muted, fontSize: 12),
       ),
     ),
-  ];
+  );
 
   String get _sectionTitle => switch (_selectedTab) {
     _HomeFeedTab.newest => 'New around you',
     _HomeFeedTab.topPicks => 'Top picks',
     _HomeFeedTab.trend => 'Trending Perks',
     _HomeFeedTab.mostUsed => 'Most loved',
-  };
-
-  String get _sectionSubtitle => switch (_selectedTab) {
-    _HomeFeedTab.newest => 'The latest local places to discover.',
-    _HomeFeedTab.topPicks => 'Highly rated businesses from Hyderabad.',
-    _HomeFeedTab.trend => 'A little something extra, right now.',
-    _HomeFeedTab.mostUsed => 'Your neighbourhood favourites, ready to revisit.',
   };
 
   Future<void> _showFilters() async {
@@ -762,490 +789,110 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _HomeHeaderDelegate(
-              onCart: widget.onCart,
-              onNotifications: widget.onNotifications,
-              onProfile: widget.onProfile,
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hi, $_displayName!',
-                    style: Theme.of(context).textTheme.headlineLarge
-                        ?.copyWith(fontSize: 29, letterSpacing: -.8),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Discover. Save. Enjoy.',
-                    style: TextStyle(color: SubberryColors.muted, fontSize: 13),
-                  ),
-                  const SizedBox(height: 7),
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        color: SubberryColors.berry,
-                        size: 15,
-                      ),
-                      SizedBox(width: 4),
-                      Text(
-                        subberryDefaultLocation,
-                        style: TextStyle(
-                          color: SubberryColors.muted,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  SearchField(
-                    enabled: false,
-                    hintText: 'Search businesses and subscriptions...',
-                    onTap: widget.onSearch,
-                    onFilterTap: _showFilters,
-                  ),
-                  const SizedBox(height: 18),
-                  _CustomerDashboardOverview(
-                    customerId: widget.customerId,
-                    subscriptionsStream: _membershipStream,
-                    transactionsStream: widget.customerTransactionsStream,
-                    onQuickLink: widget.onCustomerQuickLink,
-                    isBusinessAccount: widget.isBusinessAccount,
-                  ),
-                  const SizedBox(height: 20),
-                  _HomeCategories(
-                    onCategorySelected: widget.onCategorySelected,
-                    onMore: widget.onSearch,
-                  ),
-                  const SizedBox(height: 20),
-                  _HomeFeedTabs(
-                    selectedTab: _selectedTab,
-                    onSelected: _selectFeedTab,
-                  ),
-                ],
+    return ColoredBox(
+      color: SubberryColors.paper,
+      child: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _HomeHeaderDelegate(
+                extraExtent: (MediaQuery.textScalerOf(context).scale(44) - 44)
+                    .clamp(0.0, double.infinity)
+                    .toDouble(),
+                displayName: _displayName,
+                onCart: widget.onCart,
+                onNotifications: widget.onNotifications,
+                onProfile: widget.onProfile,
+                onSearch: widget.onSearch,
+                onFilter: _showFilters,
               ),
             ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-            sliver: SliverToBoxAdapter(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, .025),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              sliver: SliverToBoxAdapter(
                 child: Column(
-                  key: ValueKey(_selectedTab),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SectionHeading(
-                      title: _sectionTitle,
-                      subtitle: _sectionSubtitle,
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          color: SubberryColors.action,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 3),
+                        const Flexible(
+                          child: Text(
+                            subberryDefaultLocation,
+                            style: TextStyle(
+                              color: SubberryColors.action,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    ..._businessFeed(),
+                    const SizedBox(height: 14),
+                    _HomeCategories(
+                      onCategorySelected: widget.onCategorySelected,
+                      onMore: widget.onSearch,
+                    ),
+                    if (!widget.isBusinessAccount) ...[
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: widget.onCustomerQuickLink == null
+                            ? null
+                            : () => widget.onCustomerQuickLink!(
+                                CustomerQuickLink.discounts,
+                              ),
+                        icon: const Icon(Icons.local_offer_outlined, size: 17),
+                        label: const Text('My Discounts'),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CustomerDashboardOverview extends StatelessWidget {
-  const _CustomerDashboardOverview({
-    required this.customerId,
-    required this.subscriptionsStream,
-    required this.transactionsStream,
-    required this.onQuickLink,
-    required this.isBusinessAccount,
-  });
-
-  final String? customerId;
-  final Stream<List<FirestoreDocument>>? subscriptionsStream;
-  final Stream<List<FirestoreDocument>>? transactionsStream;
-  final ValueChanged<CustomerQuickLink>? onQuickLink;
-  final bool isBusinessAccount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!isBusinessAccount)
-          ListTile(
-            leading: const Icon(Icons.local_offer_outlined),
-            title: const Text('My Discounts'),
-            subtitle: const Text(
-              'Offers from your active business memberships',
-            ),
-            onTap: onQuickLink == null
-                ? null
-                : () => onQuickLink?.call(CustomerQuickLink.discounts),
-          ),
-        const SizedBox(height: 17),
-        _CustomerFinancialOverview(
-          customerId: customerId,
-          subscriptionsStream: subscriptionsStream,
-          transactionsStream: transactionsStream,
-          onQuickLink: onQuickLink,
-        ),
-      ],
-    );
-  }
-}
-
-class CustomerFinancialSummary {
-  const CustomerFinancialSummary({
-    required this.activeSubscriptions,
-    required this.monthlyCommitmentInr,
-    required this.totalSpentInr,
-    required this.totalSavedInr,
-  });
-
-  static const zero = CustomerFinancialSummary(
-    activeSubscriptions: 0,
-    monthlyCommitmentInr: 0,
-    totalSpentInr: 0,
-    totalSavedInr: 0,
-  );
-
-  final int activeSubscriptions;
-  final int monthlyCommitmentInr;
-  final int totalSpentInr;
-  final int totalSavedInr;
-
-  factory CustomerFinancialSummary.fromDocuments({
-    required Iterable<FirestoreDocument> subscriptions,
-    required Iterable<FirestoreDocument> transactions,
-    DateTime? now,
-  }) {
-    final currentTime = now ?? DateTime.now();
-    var activeSubscriptions = 0;
-    var monthlyCommitment = 0.0;
-    for (final document in subscriptions) {
-      final data = document.data;
-      final businessId = data['businessId'];
-      final expiry = _homeRecordDate(data['expiresAt']);
-      final verified =
-          data['paymentVerificationStatus'] == 'verified' &&
-          data['razorpayPaymentId'] is String;
-      final paidThroughExpiry =
-          expiry != null &&
-          expiry.isAfter(currentTime) &&
-          verified &&
-          (data['subscriptionStatus'] == 'active' ||
-              (data['subscriptionStatus'] == 'cancelled' &&
-                  data['cancelAtCycleEnd'] == true));
-      if (businessId is! String || businessId.isEmpty || !paidThroughExpiry) {
-        continue;
-      }
-
-      final amount = _homeAmountInRupees(
-        data['amountInr'] ?? data['amountPaise'],
-        isPaise: data['amountInr'] == null,
-      );
-      final billingPeriod = data['billingPeriod'];
-      if (amount == null ||
-          (billingPeriod != 'monthly' && billingPeriod != 'yearly')) {
-        continue;
-      }
-      activeSubscriptions++;
-      monthlyCommitment += billingPeriod == 'yearly' ? amount / 12 : amount;
-    }
-
-    var totalSpent = 0.0;
-    var totalSaved = 0.0;
-    for (final document in transactions) {
-      final data = document.data;
-      final status = data['status'];
-      if (status != 'captured' &&
-          status != 'successful' &&
-          status != 'partially_refunded') {
-        continue;
-      }
-      if (data['paymentVerificationStatus'] != null &&
-          data['paymentVerificationStatus'] != 'verified') {
-        continue;
-      }
-      final amount = _homeAmountInRupees(
-        data['amountPaise'] ?? data['amountInr'] ?? data['amount'],
-        isPaise: data['amountPaise'] != null,
-      );
-      if (amount == null) continue;
-      final discount = _homeAmountInRupees(
-        data['discountPaise'] ?? data['discountAmountInr'] ?? 0,
-        isPaise: data['discountPaise'] != null,
-      )!;
-      final refunded = _homeRefundAmount(data, amount);
-      final netBill = (amount - discount).clamp(0, amount).toDouble();
-      final netPaid = (netBill - refunded).clamp(0, netBill).toDouble();
-      totalSpent += netPaid;
-      if (netBill > 0) totalSaved += discount * netPaid / netBill;
-    }
-
-    return CustomerFinancialSummary(
-      activeSubscriptions: activeSubscriptions,
-      monthlyCommitmentInr: monthlyCommitment.round(),
-      totalSpentInr: totalSpent.round(),
-      totalSavedInr: totalSaved.round(),
-    );
-  }
-}
-
-int? _homeAmountInRupees(Object? value, {required bool isPaise}) {
-  if (value is! num || !value.isFinite || value < 0) return null;
-  return (isPaise ? value / 100 : value).round();
-}
-
-double _homeRefundAmount(Map<String, dynamic> transaction, int amount) {
-  final explicitRefund = _homeAmountInRupees(
-    transaction['refundedAmountPaise'] ?? transaction['refundedAmountInr'],
-    isPaise: transaction['refundedAmountPaise'] != null,
-  );
-  if (explicitRefund != null) return explicitRefund.toDouble();
-  if (transaction['status'] == 'refunded') return amount.toDouble();
-  final refunds = transaction['refunds'];
-  if (refunds is! Iterable) return 0;
-  return refunds.whereType<Map>().fold<double>(0, (total, refund) {
-    final status = refund['status'];
-    if (!{'completed', 'processed', 'succeeded', 'refunded'}.contains(status)) {
-      return total;
-    }
-    final refundAmount = _homeAmountInRupees(
-      refund['amountPaise'] ?? refund['amountInr'] ?? refund['amount'],
-      isPaise: refund['amountPaise'] != null,
-    );
-    return total + (refundAmount ?? 0);
-  });
-}
-
-DateTime? _homeRecordDate(Object? value) => switch (value) {
-  Timestamp timestamp => timestamp.toDate(),
-  DateTime date => date,
-  String string => DateTime.tryParse(string),
-  _ => null,
-};
-
-class _CustomerFinancialOverview extends StatelessWidget {
-  const _CustomerFinancialOverview({
-    required this.customerId,
-    required this.subscriptionsStream,
-    required this.transactionsStream,
-    required this.onQuickLink,
-  });
-
-  final String? customerId;
-  final Stream<List<FirestoreDocument>>? subscriptionsStream;
-  final Stream<List<FirestoreDocument>>? transactionsStream;
-  final ValueChanged<CustomerQuickLink>? onQuickLink;
-
-  @override
-  Widget build(BuildContext context) {
-    if (customerId == null ||
-        subscriptionsStream == null ||
-        transactionsStream == null) {
-      return _summary(context, CustomerFinancialSummary.zero);
-    }
-    return StreamBuilder<List<FirestoreDocument>>(
-      stream: subscriptionsStream,
-      builder: (context, subscriptions) =>
-          StreamBuilder<List<FirestoreDocument>>(
-            stream: transactionsStream,
-            builder: (context, transactions) {
-              if (subscriptions.hasError || transactions.hasError) {
-                return Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: SubberryColors.paper,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: SubberryColors.line),
-                  ),
-                  child: const Text(
-                    'Your financial overview could not be loaded. Open Transactions or Subscriptions to retry.',
-                    style: TextStyle(color: SubberryColors.muted, fontSize: 11),
-                  ),
-                );
-              }
-              if (subscriptions.connectionState == ConnectionState.waiting ||
-                  transactions.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                );
-              }
-              return _summary(
-                context,
-                CustomerFinancialSummary.fromDocuments(
-                  subscriptions: subscriptions.data ?? const [],
-                  transactions: transactions.data ?? const [],
+            DecoratedSliver(
+              decoration: const BoxDecoration(
+                color: SubberryColors.canvas,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              sliver: SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 16, 12, 20),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _HomeFeedTabs(
+                              selectedTab: _selectedTab,
+                              onSelected: _selectFeedTab,
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              _sectionTitle,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    _businessFeed(),
+                  ],
                 ),
-              );
-            },
-          ),
-    );
-  }
-
-  Widget _summary(BuildContext context, CustomerFinancialSummary summary) {
-    final metrics = [
-      (
-        'Active Subscriptions',
-        '${summary.activeSubscriptions}',
-        Icons.card_membership_outlined,
-        CustomerQuickLink.subscriptions,
-      ),
-      (
-        'Monthly Commitment',
-        '₹${summary.monthlyCommitmentInr}',
-        Icons.calendar_month_outlined,
-        CustomerQuickLink.subscriptions,
-      ),
-      (
-        'Total Spent',
-        '₹${summary.totalSpentInr}',
-        Icons.account_balance_wallet_outlined,
-        CustomerQuickLink.transactions,
-      ),
-      (
-        'Total Saved',
-        '₹${summary.totalSavedInr}',
-        Icons.savings_outlined,
-        CustomerQuickLink.transactions,
-      ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Your finances',
-          style: TextStyle(
-            color: SubberryColors.ink,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 9),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final itemWidth = constraints.maxWidth < 310
-                ? constraints.maxWidth
-                : (constraints.maxWidth - 9) / 2;
-            return Wrap(
-              spacing: 9,
-              runSpacing: 9,
-              children: [
-                for (final metric in metrics)
-                  SizedBox(
-                    width: itemWidth,
-                    child: _FinancialMetricCard(
-                      label: metric.$1,
-                      value: metric.$2,
-                      icon: metric.$3,
-                      onTap: onQuickLink == null
-                          ? null
-                          : () => onQuickLink!(metric.$4),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _FinancialMetricCard extends StatelessWidget {
-  const _FinancialMetricCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: SubberryColors.paper,
-    borderRadius: BorderRadius.circular(16),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 82),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: SubberryColors.line),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: SubberryColors.berry),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: SubberryColors.muted,
-                      fontSize: 9,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: SubberryColors.ink,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
               ),
             ),
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _HomeCategories extends StatelessWidget {
@@ -1257,98 +904,97 @@ class _HomeCategories extends StatelessWidget {
   final ValueChanged<String> onCategorySelected;
   final VoidCallback onMore;
 
-  static const _categories = [
-    ('Pet Care', Icons.pets_outlined),
-    ('Food & Dining', Icons.restaurant_outlined),
-    ('Fitness', Icons.fitness_center_outlined),
-    ('Salon & Grooming', Icons.content_cut_outlined),
-    ('Health & Wellness', Icons.spa_outlined),
+  static const _featuredCategories = [
+    'Pet Care',
+    'Food & Dining',
+    'Fitness',
+    'Salon & Grooming',
+    'Health & Wellness',
+    'Retail and Shopping',
+    'Caf\u00e9s',
+    'More',
   ];
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text(
-        'Explore Categories',
-        style: TextStyle(
-          color: SubberryColors.ink,
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+    final categories = {
+      for (final category in businessCategories) category.name: category,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Explore Categories',
+          style: Theme.of(context).textTheme.titleLarge,
         ),
-      ),
-      const SizedBox(height: 10),
-      SizedBox(
-        height: 83,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: [
-            for (final category in _categories)
-              _CategoryTile(
-                label: category.$1,
-                icon: category.$2,
-                onTap: () => onCategorySelected(category.$1),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final tileWidth = (constraints.maxWidth / 4 - 6).clamp(
+              78.0 * textScale.clamp(1.0, 2.0),
+              120.0 * textScale.clamp(1.0, 2.0),
+            );
+            return SizedBox(
+              height: 80 + 44 * textScale,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _featuredCategories.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final label = _featuredCategories[index];
+                  final category = categories[label]!;
+                  return SizedBox(
+                    width: tileWidth,
+                    child: _CategoryTile(
+                      category: category,
+                      onTap: label == 'More'
+                          ? onMore
+                          : () => onCategorySelected(label),
+                    ),
+                  );
+                },
               ),
-            _CategoryTile(
-              label: 'More',
-              icon: Icons.more_horiz_rounded,
-              onTap: onMore,
-            ),
-          ],
+            );
+          },
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
+  const _CategoryTile({required this.category, required this.onTap});
 
-  final String label;
-  final IconData icon;
+  final BusinessCategory category;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 82,
-    child: Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color: SubberryColors.paper,
-        borderRadius: BorderRadius.circular(15),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(15),
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: SubberryColors.line),
+  Widget build(BuildContext context) => Material(
+    color: category.tint,
+    borderRadius: BorderRadius.circular(20),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(3, 8, 3, 6),
+        child: Column(
+          children: [
+            CategoryArtwork(category: category.name, size: 60),
+            const SizedBox(height: 7),
+            Text(
+              category.name,
+              maxLines: 3,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: SubberryColors.ink,
+                fontSize: 12,
+                height: 1.05,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: SubberryColors.berry, size: 19),
-                const SizedBox(height: 5),
-                Text(
-                  label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: SubberryColors.ink,
-                    fontSize: 8,
-                    height: 1.1,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
       ),
     ),
@@ -1357,11 +1003,13 @@ class _CategoryTile extends StatelessWidget {
 
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
+    required this.displayName,
     required this.onCart,
     required this.onNotifications,
     required this.onProfile,
   });
 
+  final String displayName;
   final VoidCallback onCart;
   final VoidCallback onNotifications;
   final VoidCallback? onProfile;
@@ -1370,8 +1018,38 @@ class _HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const BrandLockup(compact: true),
-        const Spacer(),
+        IconButton(
+          tooltip: 'Profile',
+          onPressed: onProfile,
+          style: IconButton.styleFrom(
+            backgroundColor: SubberryColors.selection,
+            foregroundColor: SubberryColors.action,
+            fixedSize: const Size(42, 42),
+          ),
+          icon: const Icon(Icons.person_outline_rounded, size: 20),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: BrandLockup(compact: true, showMark: false),
+                ),
+                Text(
+                  'Hi, $displayName!',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
         AnimatedBuilder(
           animation: CustomerCartService.instance,
           builder: (context, _) {
@@ -1380,8 +1058,8 @@ class _HomeHeader extends StatelessWidget {
               tooltip: 'Cart, $count items',
               onPressed: onCart,
               style: IconButton.styleFrom(
-                backgroundColor: SubberryColors.lavender,
-                foregroundColor: SubberryColors.berry,
+                backgroundColor: SubberryColors.selection,
+                foregroundColor: SubberryColors.action,
                 fixedSize: const Size(42, 42),
               ),
               icon: Badge(
@@ -1397,22 +1075,11 @@ class _HomeHeader extends StatelessWidget {
           tooltip: 'Notifications',
           onPressed: onNotifications,
           style: IconButton.styleFrom(
-            backgroundColor: SubberryColors.lavender,
-            foregroundColor: SubberryColors.berry,
+            backgroundColor: SubberryColors.selection,
+            foregroundColor: SubberryColors.action,
             fixedSize: const Size(42, 42),
           ),
           icon: const Icon(Icons.notifications_none_rounded, size: 20),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Profile',
-          onPressed: onProfile,
-          style: IconButton.styleFrom(
-            backgroundColor: SubberryColors.lavender,
-            foregroundColor: SubberryColors.berry,
-            fixedSize: const Size(42, 42),
-          ),
-          icon: const Icon(Icons.person_outline_rounded, size: 20),
         ),
       ],
     );
@@ -1421,42 +1088,74 @@ class _HomeHeader extends StatelessWidget {
 
 class _HomeHeaderDelegate extends SliverPersistentHeaderDelegate {
   const _HomeHeaderDelegate({
+    required this.extraExtent,
+    required this.displayName,
     required this.onCart,
     required this.onNotifications,
     required this.onProfile,
+    required this.onSearch,
+    required this.onFilter,
   });
 
+  final String displayName;
+  final double extraExtent;
   final VoidCallback onCart;
   final VoidCallback onNotifications;
   final VoidCallback? onProfile;
+  final VoidCallback onSearch;
+  final VoidCallback onFilter;
 
   @override
-  double get minExtent => 62;
+  double get minExtent => 140 + extraExtent;
 
   @override
-  double get maxExtent => 62;
+  double get maxExtent => minExtent;
 
   @override
   Widget build(
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
-  ) => Container(
-    alignment: Alignment.center,
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-    color: SubberryColors.canvas,
-    child: _HomeHeader(
-      onCart: onCart,
-      onNotifications: onNotifications,
-      onProfile: onProfile,
+  ) => Material(
+    color: SubberryColors.paper,
+    elevation: overlapsContent ? 3 : 0,
+    shadowColor: SubberryColors.selectionBorder,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        children: [
+          _HomeHeader(
+            displayName: displayName,
+            onCart: onCart,
+            onNotifications: onNotifications,
+            onProfile: onProfile,
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SearchField(
+                enabled: false,
+                hintText: 'Search businesses',
+                onTap: onSearch,
+                onFilterTap: onFilter,
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 
   @override
   bool shouldRebuild(_HomeHeaderDelegate oldDelegate) =>
+      extraExtent != oldDelegate.extraExtent ||
+      displayName != oldDelegate.displayName ||
       onCart != oldDelegate.onCart ||
       onNotifications != oldDelegate.onNotifications ||
-      onProfile != oldDelegate.onProfile;
+      onProfile != oldDelegate.onProfile ||
+      onSearch != oldDelegate.onSearch ||
+      onFilter != oldDelegate.onFilter;
 }
 
 class _HomeFeedTabs extends StatelessWidget {
@@ -1473,7 +1172,20 @@ class _HomeFeedTabs extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SizedBox(
+        // Leave part of the last tab offscreen while keeping the first three visible.
+        width: (constraints.maxWidth + 44)
+            .clamp(369.0, double.infinity)
+            .toDouble(),
+        child: _buildTabRow(),
+      ),
+    ),
+  );
+
+  Widget _buildTabRow() {
     return Row(
       children: _HomeFeedTab.values.indexed.expand((entry) {
         final index = entry.$1;
@@ -1490,8 +1202,8 @@ class _HomeFeedTabs extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 decoration: BoxDecoration(
                   color: tab == selectedTab
-                      ? SubberryColors.berry
-                      : SubberryColors.lavender,
+                      ? SubberryColors.selection
+                      : SubberryColors.paper,
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: InkWell(
@@ -1503,10 +1215,8 @@ class _HomeFeedTabs extends StatelessWidget {
                       child: Text(
                         _labels[tab]!,
                         style: TextStyle(
-                          color: tab == selectedTab
-                              ? Colors.white
-                              : SubberryColors.berry,
-                          fontSize: 10,
+                          color: SubberryColors.ink,
+                          fontSize: SubberryNavigationBar.labelFontSize,
                           fontWeight: FontWeight.w800,
                           letterSpacing: .55,
                         ),

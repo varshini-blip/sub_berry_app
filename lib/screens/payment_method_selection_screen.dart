@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/cart_test_membership_plans.dart';
 import '../data/mock_data.dart';
+import '../design/subberry_theme.dart';
 import '../services/customer_cart_service.dart';
 import '../services/firestore_repository.dart';
 import '../services/membership_eligibility.dart';
@@ -248,7 +249,7 @@ class _PaymentMethodSelectionScreenState
   Widget build(BuildContext context) {
     final statusMessage = _statusMessage;
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5FA),
+      backgroundColor: SubberryColors.canvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -260,7 +261,7 @@ class _PaymentMethodSelectionScreenState
                     tooltip: 'Back to Checkout',
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back_rounded),
-                    color: const Color(0xFF41444B),
+                    color: SubberryColors.ink,
                   ),
                   const Spacer(),
                 ],
@@ -273,7 +274,7 @@ class _PaymentMethodSelectionScreenState
                   const Text(
                     'Bill total',
                     style: TextStyle(
-                      color: Color(0xFF646B78),
+                      color: SubberryColors.muted,
                       fontSize: 17,
                       fontWeight: FontWeight.w500,
                     ),
@@ -283,7 +284,7 @@ class _PaymentMethodSelectionScreenState
                     '₹${widget.item.priceInr ?? 0}',
                     key: const ValueKey('payment-method-total'),
                     style: const TextStyle(
-                      color: Color(0xFF393B40),
+                      color: SubberryColors.ink,
                       fontSize: 32,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -.5,
@@ -337,7 +338,7 @@ class _PaymentMethodSelectionScreenState
                         trailing: const Text(
                           'ADD',
                           style: TextStyle(
-                            color: Color(0xFF438B39),
+                            color: SubberryColors.action,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             letterSpacing: .5,
@@ -355,7 +356,7 @@ class _PaymentMethodSelectionScreenState
                       statusMessage,
                       key: const ValueKey('payment-method-status'),
                       style: const TextStyle(
-                        color: Color(0xFF646B78),
+                        color: SubberryColors.muted,
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -374,7 +375,7 @@ class _PaymentMethodSelectionScreenState
                         ? 'Razorpay is in test mode. Use a Razorpay test card. PhonePe and Google Pay app payments require live mode.'
                         : 'UPI app availability and recurring authorization are confirmed securely in Razorpay Checkout. Card details and mandate consent are never collected by Subberry.',
                     style: const TextStyle(
-                      color: Color(0xFF737A87),
+                      color: SubberryColors.muted,
                       fontSize: 12,
                       height: 1.45,
                     ),
@@ -398,7 +399,7 @@ class _MethodSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     title,
     style: const TextStyle(
-      color: Color(0xFF3D3F44),
+      color: SubberryColors.ink,
       fontSize: 23,
       fontWeight: FontWeight.w700,
       letterSpacing: -.3,
@@ -415,8 +416,9 @@ class _MethodCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14),
     decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      color: SubberryColors.paper,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: SubberryColors.line),
       boxShadow: const [
         BoxShadow(
           color: Color(0x08000000),
@@ -465,7 +467,7 @@ class _PaymentMethodRow extends StatelessWidget {
                   child: Text(
                     label,
                     style: const TextStyle(
-                      color: Color(0xFF42444A),
+                      color: SubberryColors.ink,
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
                     ),
@@ -474,7 +476,7 @@ class _PaymentMethodRow extends StatelessWidget {
                 trailing ??
                     const Icon(
                       Icons.chevron_right_rounded,
-                      color: Color(0xFF9AA0AA),
+                      color: SubberryColors.muted,
                       size: 25,
                     ),
               ],
@@ -483,7 +485,7 @@ class _PaymentMethodRow extends StatelessWidget {
         ),
       ),
       if (showDivider)
-        const Divider(height: 1, thickness: 1, color: Color(0xFFE9EAEF)),
+        const Divider(height: 1, thickness: 1, color: SubberryColors.line),
     ],
   );
 }
@@ -496,7 +498,7 @@ class _PaytmLogo extends StatelessWidget {
     width: 40,
     height: 40,
     decoration: BoxDecoration(
-      color: const Color(0xFFF1FAFF),
+      color: SubberryColors.surface,
       borderRadius: BorderRadius.circular(10),
     ),
     alignment: Alignment.center,
@@ -558,13 +560,13 @@ class _CardLogo extends StatelessWidget {
     width: 40,
     height: 32,
     decoration: BoxDecoration(
-      color: const Color(0xFFF4F6F9),
+      color: SubberryColors.surface,
       borderRadius: BorderRadius.circular(7),
-      border: Border.all(color: const Color(0xFFD8DDE5)),
+      border: Border.all(color: SubberryColors.line),
     ),
     child: const Icon(
       Icons.credit_card_rounded,
-      color: Color(0xFF647084),
+      color: SubberryColors.muted,
       size: 23,
     ),
   );

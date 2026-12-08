@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/subberry_theme.dart';
+import '../models/business_management.dart' show purchaseMembershipPlanType;
+
 const subberryDefaultCity = 'Hyderabad';
 const subberryDefaultLocation = '$subberryDefaultCity, Telangana, India';
 
@@ -85,7 +88,9 @@ class Business {
   }) {
     final category = _readString(data['category'], '');
     final rating = data['rating'];
-    final planDocuments = plans?.toList(growable: false);
+    final planDocuments = plans
+        ?.where((plan) => plan['planType'] != purchaseMembershipPlanType)
+        .toList(growable: false);
     final publishedPlans = planDocuments
         ?.where(_isEligibleMembershipPlan)
         .toList(growable: false);
@@ -141,7 +146,7 @@ class Business {
           : _readString(rating, ''),
       offer: _readString(data['offer'], ''),
       imageUrl: _readString(data['imageUrl'], ''),
-      tint: _businessTint(category),
+      tint: SubberryColors.surface,
       icon: _businessIcon(category),
       address: _readString(data['address'], ''),
       about: _readString(data['about'], ''),
@@ -214,26 +219,6 @@ List<String> _readStringList(Object? value) => value is Iterable
 Map<String, String> _readStringMap(Object? value) {
   if (value is! Map) return const {};
   return value.map((key, value) => MapEntry(key.toString(), value.toString()));
-}
-
-Color _businessTint(String category) {
-  final normalized = category.toLowerCase();
-  if (normalized.contains('pet') || normalized.contains('vet')) {
-    return const Color(0xFFDCE9DD);
-  }
-  if (normalized.contains('wellness') || normalized.contains('skin')) {
-    return const Color(0xFF8A9B82);
-  }
-  if (normalized.contains('dining') || normalized.contains('italian')) {
-    return const Color(0xFFB36C56);
-  }
-  if (normalized.contains('fitness') || normalized.contains('movement')) {
-    return const Color(0xFFB88C9C);
-  }
-  if (normalized.contains('flower') || normalized.contains('shop')) {
-    return const Color(0xFFBC9CAD);
-  }
-  return const Color(0xFFB38D71);
 }
 
 IconData _businessIcon(String category) {
@@ -323,29 +308,29 @@ class BusinessCategory {
 }
 
 const businessCategories = <BusinessCategory>[
-  BusinessCategory('Pet Care', Icons.pets_rounded, Color(0xFFDCE9DD)),
+  BusinessCategory('Pet Care', Icons.pets_rounded, SubberryColors.surface),
   BusinessCategory(
     'Food & Dining',
     Icons.restaurant_rounded,
-    Color(0xFFF2D6D4),
+    SubberryColors.surface,
   ),
   BusinessCategory(
     'Salon & Grooming',
     Icons.content_cut_rounded,
-    Color(0xFFE9D9C9),
+    SubberryColors.surface,
   ),
-  BusinessCategory('Health & Wellness', Icons.spa_rounded, Color(0xFFDCE9DD)),
+  BusinessCategory('Health & Wellness', Icons.spa_rounded, SubberryColors.surface),
   BusinessCategory(
     'Retail and Shopping',
     Icons.shopping_bag_rounded,
-    Color(0xFFE7DDF0),
+    SubberryColors.surface,
   ),
-  BusinessCategory('More', Icons.more_horiz_rounded, Color(0xFFE7DDF0)),
-  BusinessCategory('Cafés', Icons.coffee_rounded, Color(0xFFE9D9C9)),
-  BusinessCategory('Dining', Icons.restaurant_rounded, Color(0xFFF2D6D4)),
-  BusinessCategory('Wellness', Icons.spa_rounded, Color(0xFFDCE9DD)),
-  BusinessCategory('Shopping', Icons.shopping_bag_rounded, Color(0xFFE7DDF0)),
-  BusinessCategory('Fitness', Icons.fitness_center_rounded, Color(0xFFD8E5EC)),
+  BusinessCategory('More', Icons.more_horiz_rounded, SubberryColors.surface),
+  BusinessCategory('Cafés', Icons.coffee_rounded, SubberryColors.surface),
+  BusinessCategory('Dining', Icons.restaurant_rounded, SubberryColors.surface),
+  BusinessCategory('Wellness', Icons.spa_rounded, SubberryColors.surface),
+  BusinessCategory('Shopping', Icons.shopping_bag_rounded, SubberryColors.surface),
+  BusinessCategory('Fitness', Icons.fitness_center_rounded, SubberryColors.surface),
 ];
 
 const featuredBusinesses = <Business>[
@@ -355,7 +340,7 @@ const featuredBusinesses = <Business>[
     rating: '4.9',
     offer: '2× points this week',
     imageUrl: 'https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=900&q=85',
-    tint: Color(0xFFB38D71),
+    tint: SubberryColors.surface,
     icon: Icons.coffee_rounded,
     address: subberryDefaultLocation,
     about: 'Slow mornings, carefully sourced beans and the kind of cinnamon bun you think about later. Oro is an independent coffee bar made for lingering.',
@@ -383,7 +368,7 @@ const featuredBusinesses = <Business>[
     rating: '4.8',
     offer: 'Free dessert on your 3rd visit',
     imageUrl: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=85',
-    tint: Color(0xFFB36C56),
+    tint: SubberryColors.surface,
     icon: Icons.restaurant_rounded,
     address: subberryDefaultLocation,
     about: 'Sorella brings the long-lunch feeling of a neighbourhood trattoria to Hyderabad: handmade pasta, seasonal plates and a table that is always happy to see you.',
@@ -411,7 +396,7 @@ const featuredBusinesses = <Business>[
     rating: '4.9',
     offer: '15% off your first ritual',
     imageUrl: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=900&q=85',
-    tint: Color(0xFF8A9B82),
+    tint: SubberryColors.surface,
     icon: Icons.spa_rounded,
     address: subberryDefaultLocation,
     about: 'A quiet, plant-filled pause from the everyday. Sunday Ritual pairs considered skincare with unhurried rituals and a team that makes you feel right at home.',
@@ -442,7 +427,7 @@ const trendingBusinesses = <Business>[
     rating: '4.8',
     offer: 'Free matcha after 5 visits',
     imageUrl: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=500&q=80',
-    tint: Color(0xFF98A98A),
+    tint: SubberryColors.surface,
     icon: Icons.emoji_food_beverage_rounded,
     address: subberryDefaultLocation,
     about: 'A small matcha bar with a big love for slow rituals. Maison Matcha whisks every cup to order and makes room for a little pause in your day.',
@@ -462,7 +447,7 @@ const trendingBusinesses = <Business>[
     rating: '4.9',
     offer: 'Your first class is on us',
     imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=500&q=80',
-    tint: Color(0xFFB88C9C),
+    tint: SubberryColors.surface,
     icon: Icons.self_improvement_rounded,
     address: subberryDefaultLocation,
     about: 'Small-group movement for real life. Forme Studio blends strength, stretch and a little headspace in a friendly, light-filled studio.',
@@ -482,7 +467,7 @@ const trendingBusinesses = <Business>[
     rating: '4.7',
     offer: 'Earn 3× points on bouquets',
     imageUrl: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=500&q=80',
-    tint: Color(0xFFBC9CAD),
+    tint: SubberryColors.surface,
     icon: Icons.local_florist_rounded,
     address: subberryDefaultLocation,
     about: 'Seasonal stems, thoughtfully wrapped. Bloom & Wild works with local growers to make everyday moments feel worth celebrating.',

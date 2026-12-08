@@ -70,7 +70,6 @@ class _BusinessTransactionsScreenState
     }
     _listener = FirestoreRepository.instance
         .watchBusinessTransactions(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (records) {
             if (!mounted) return;
@@ -180,7 +179,7 @@ class _BusinessTransactionsScreenState
                 tooltip: 'Export CSV',
                 onPressed: _exportCsv,
                 icon: const Icon(Icons.file_download_outlined),
-                color: SubberryColors.berry,
+                color: SubberryColors.action,
               ),
             ],
           ),
@@ -364,7 +363,7 @@ class _BusinessTransactionsScreenState
                         const Icon(
                           Icons.shopping_bag_outlined,
                           size: 15,
-                          color: SubberryColors.violet,
+                          color: SubberryColors.action,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -402,7 +401,7 @@ class _BusinessTransactionsScreenState
                       margin: const EdgeInsets.only(top: 7),
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
-                        color: SubberryColors.lavender.withValues(alpha: .55),
+                        color: SubberryColors.selection.withValues(alpha: .55),
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: Column(
@@ -521,7 +520,7 @@ class _TransactionCard extends StatelessWidget {
                 Icon(
                   _paymentIcon(transaction.paymentMethod),
                   size: 16,
-                  color: SubberryColors.violet,
+                  color: SubberryColors.action,
                 ),
                 const SizedBox(width: 5),
                 Text(
@@ -544,7 +543,7 @@ class _TransactionCard extends StatelessWidget {
               child: Text(
                 'Receipt & details  ›',
                 style: TextStyle(
-                  color: SubberryColors.berry,
+                  color: SubberryColors.action,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
@@ -582,7 +581,7 @@ class _TransactionDatum extends StatelessWidget {
       Text(
         value,
         style: TextStyle(
-          color: emphasized ? SubberryColors.berry : SubberryColors.ink,
+          color: emphasized ? SubberryColors.action : SubberryColors.ink,
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),

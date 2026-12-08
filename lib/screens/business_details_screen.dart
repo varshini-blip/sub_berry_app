@@ -42,6 +42,19 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
   final GlobalKey<MembershipPlansScreenState> _membershipPlansKey =
       GlobalKey<MembershipPlansScreenState>();
   bool _businessSubscriptionActive = false;
+  late Stream<List<FirestoreDocument>>? _plansStream = _watchPlans();
+
+  Stream<List<FirestoreDocument>>? _watchPlans() =>
+      widget.planRecordsStreamBuilder?.call(widget.business.id);
+
+  @override
+  void didUpdateWidget(covariant BusinessDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.business.id != widget.business.id ||
+        oldWidget.planRecordsStreamBuilder != widget.planRecordsStreamBuilder) {
+      _plansStream = _watchPlans();
+    }
+  }
 
   @override
   void initState() {
@@ -95,7 +108,7 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                       Text(
                         widget.business.category,
                         style: const TextStyle(
-                          color: SubberryColors.berry,
+                          color: SubberryColors.action,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.15,
@@ -124,14 +137,14 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: SubberryColors.lavender,
+                          color: SubberryColors.selection,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: const Row(
                           children: [
                             Icon(
                               Icons.lock_outline_rounded,
-                              color: SubberryColors.berry,
+                              color: SubberryColors.action,
                               size: 18,
                             ),
                             SizedBox(width: 9),
@@ -155,7 +168,7 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                           const Icon(
                             Icons.location_on_outlined,
                             size: 19,
-                            color: SubberryColors.berry,
+                            color: SubberryColors.action,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -188,8 +201,7 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                           }
                         },
                         business: widget.business,
-                        planRecordsStream: widget.planRecordsStreamBuilder
-                            ?.call(widget.business.id),
+                        planRecordsStream: _plansStream,
                         customerId: widget.customerId,
                         customerSubscriptionsStreamBuilder:
                             widget.customerSubscriptionsStreamBuilder,
@@ -226,8 +238,8 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                   }
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: SubberryColors.berry,
-                  foregroundColor: Colors.white,
+                  backgroundColor: SubberryColors.accent,
+                  foregroundColor: SubberryColors.ink,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(17),
                   ),
@@ -253,7 +265,7 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
     return SizedBox(
       height: 82,
       child: ColoredBox(
-        color: SubberryColors.lavender,
+        color: SubberryColors.selection,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
@@ -297,7 +309,7 @@ class _DetailLabel extends StatelessWidget {
     return Text(
       label,
       style: const TextStyle(
-        color: SubberryColors.berry,
+        color: SubberryColors.action,
         fontSize: 9,
         fontWeight: FontWeight.w800,
         letterSpacing: 1.1,

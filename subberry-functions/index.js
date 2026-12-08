@@ -25,7 +25,11 @@ setGlobalOptions({ maxInstances: 10 });
 
 Object.assign(exports, require("./basic_subscriptions"));
 Object.assign(exports, require("./recurring_subscriptions"));
+exports.syncBusinessMembershipLevel =
+  require("./business_membership_levels").syncBusinessMembershipLevel;
 const businessOnboarding = require("./business_onboarding");
+exports.businessDetails = businessOnboarding.businessDetails;
+exports.saveBusinessDetailsDraft = businessOnboarding.saveBusinessDetailsDraft;
 exports.resolveBusinessWorkspace =
   businessOnboarding.resolveBusinessWorkspace;
 exports.registerBusinessApplication =
@@ -33,6 +37,8 @@ exports.registerBusinessApplication =
 exports.reviewBusinessApplication =
   businessOnboarding.reviewBusinessApplication;
 exports.listBusinessApplications = businessOnboarding.listBusinessApplications;
+exports.syncBusinessRegistrationProfile =
+  require("./business_registration_profile").syncBusinessRegistrationProfile;
 const customerNotifications = require("./customer_notifications");
 exports.sendExpiryNotifications = customerNotifications.sendExpiryNotifications;
 exports.updateMembershipStatus = customerNotifications.updateMembershipStatus;

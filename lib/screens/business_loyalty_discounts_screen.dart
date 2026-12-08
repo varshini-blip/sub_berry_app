@@ -16,11 +16,15 @@ class BusinessLoyaltyDiscountsScreen extends StatefulWidget {
     required this.onSwitchToCustomer,
     required this.canManage,
     this.businessId,
+    this.openDiscounts = false,
+    this.redemptionOnly = false,
   });
 
   final VoidCallback onSwitchToCustomer;
   final bool canManage;
   final String? businessId;
+  final bool openDiscounts;
+  final bool redemptionOnly;
 
   @override
   State<BusinessLoyaltyDiscountsScreen> createState() =>
@@ -30,7 +34,7 @@ class BusinessLoyaltyDiscountsScreen extends StatefulWidget {
 class _BusinessLoyaltyDiscountsScreenState
     extends State<BusinessLoyaltyDiscountsScreen> {
   final _discountSearchController = TextEditingController();
-  int _selectedTab = 0;
+  late int _selectedTab = widget.openDiscounts ? 1 : 0;
   final _claimCodeController = TextEditingController();
   final _eligibleAmountController = TextEditingController();
   final _eligibleProductsController = TextEditingController();
@@ -63,7 +67,11 @@ class _BusinessLoyaltyDiscountsScreenState
   void initState() {
     super.initState();
     if (widget.businessId != null && widget.businessId!.isNotEmpty) {
-      _watchBusinessRecords();
+      if (widget.redemptionOnly) {
+        _loadingBusinessData = false;
+      } else {
+        _watchBusinessRecords();
+      }
       _loadRedemptions();
     } else {
       _loadingBusinessData = false;
@@ -92,7 +100,6 @@ class _BusinessLoyaltyDiscountsScreenState
 
     _discountsListener = FirestoreRepository.instance
         .watchBusinessDiscounts(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (records) {
             if (!mounted) return;
@@ -121,7 +128,6 @@ class _BusinessLoyaltyDiscountsScreenState
         );
     _loyaltyListener = FirestoreRepository.instance
         .watchBusinessLoyaltyMembers(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (records) {
             if (!mounted) return;
@@ -255,26 +261,38 @@ class _BusinessLoyaltyDiscountsScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           BusinessPageHeader(
-            title: 'Loyalty & Discounts',
-            subtitle: 'Programme configurations and inactivity reductions',
+            title: widget.redemptionOnly
+                ? 'Automatic Discount Calculation'
+                : widget.openDiscounts
+                ? 'Admin Discount Settings'
+                : 'Loyalty & Discounts',
+            subtitle: widget.redemptionOnly
+                ? 'Subberry calculates the savings when you verify a customer claim.'
+                : 'Manage your loyalty programme and discount offers',
             onSwitchToCustomer: widget.onSwitchToCustomer,
           ),
           const SizedBox(height: 17),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: SubberryColors.lavender,
-              borderRadius: BorderRadius.circular(15),
+          if (widget.redemptionOnly) ...[
+            _verifyCustomerRedemptionCard(),
+            const SizedBox(height: 10),
+            _redemptionHistory(),
+          ] else ...[
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: SubberryColors.selection,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Row(
+                children: [
+                  _tabButton('Loyalty programme', 0),
+                  _tabButton('Discounts', 1),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                _tabButton('Loyalty programme', 0),
-                _tabButton('Discounts', 1),
-              ],
-            ),
-          ),
-          const SizedBox(height: 17),
-          if (_selectedTab == 0) _loyaltyContent() else _discountContent(),
+            const SizedBox(height: 17),
+            if (_selectedTab == 0) _loyaltyContent() else _discountContent(),
+          ],
         ],
       ),
     );
@@ -294,7 +312,7 @@ class _BusinessLoyaltyDiscountsScreenState
             textAlign: TextAlign.center,
             style: TextStyle(
               color: _selectedTab == index
-                  ? SubberryColors.aubergine
+                  ? SubberryColors.ink
                   : SubberryColors.muted,
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -323,12 +341,12 @@ class _BusinessLoyaltyDiscountsScreenState
                 width: 43,
                 height: 43,
                 decoration: BoxDecoration(
-                  color: SubberryColors.lavender,
+                  color: SubberryColors.selection,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
                   Icons.workspace_premium_outlined,
-                  color: SubberryColors.berry,
+                  color: SubberryColors.action,
                 ),
               ),
               const SizedBox(width: 11),
@@ -461,8 +479,8 @@ class _BusinessLoyaltyDiscountsScreenState
                           ? 0
                           : tier.value / _loyaltyMemberRecords.length,
                       minHeight: 6,
-                      backgroundColor: SubberryColors.lavender,
-                      color: SubberryColors.berry,
+                      backgroundColor: SubberryColors.selection,
+                      color: SubberryColors.action,
                     ),
                   ),
                 ),
@@ -755,7 +773,7 @@ class _BusinessLoyaltyDiscountsScreenState
                   const Icon(
                     Icons.local_offer_outlined,
                     size: 16,
-                    color: SubberryColors.violet,
+                    color: SubberryColors.action,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -930,8 +948,8 @@ class _LoyaltyProgressCard extends StatelessWidget {
           child: LinearProgressIndicator(
             value: member.progress,
             minHeight: 6,
-            backgroundColor: SubberryColors.lavender,
-            color: SubberryColors.berry,
+            backgroundColor: SubberryColors.selection,
+            color: SubberryColors.action,
           ),
         ),
         const SizedBox(height: 5),
@@ -1052,13 +1070,13 @@ class _DiscountInfoPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
     decoration: BoxDecoration(
-      color: SubberryColors.lavender,
+      color: SubberryColors.selection,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
       label,
       style: const TextStyle(
-        color: SubberryColors.berry,
+        color: SubberryColors.action,
         fontSize: 9,
         fontWeight: FontWeight.w700,
       ),

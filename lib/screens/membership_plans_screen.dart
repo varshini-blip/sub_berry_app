@@ -9,7 +9,6 @@ import '../design/subberry_theme.dart';
 import '../services/customer_cart_service.dart';
 import '../services/firestore_repository.dart';
 import '../services/membership_eligibility.dart';
-import '../widgets/brand_components.dart';
 import '../widgets/membership_eligibility_notice.dart';
 import 'plan_selection_screen.dart';
 
@@ -145,9 +144,9 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1C7),
+        color: SubberryColors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE7B94F)),
+        border: Border.all(color: SubberryColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,9 +634,9 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
     margin: const EdgeInsets.only(bottom: 14),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF1C7),
+      color: SubberryColors.surface,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFE7B94F)),
+      border: Border.all(color: SubberryColors.line),
     ),
     child: const Text(
       'DEMO PLANS',
@@ -675,12 +674,10 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back_rounded),
                     style: IconButton.styleFrom(
-                      foregroundColor: SubberryColors.aubergine,
+                      foregroundColor: SubberryColors.ink,
                       backgroundColor: SubberryColors.paper,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const BrandLockup(compact: true),
                   const Spacer(),
                   Text(
                     widget.isCartItemFlow ? 'SUBSCRIPTION' : 'MEMBERSHIP',
@@ -770,7 +767,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
           const Padding(
             padding: EdgeInsets.all(20),
             child: Center(
-              child: CircularProgressIndicator(color: SubberryColors.berry),
+              child: CircularProgressIndicator(color: SubberryColors.action),
             ),
           )
         else if (_planLoadError != null)
@@ -848,7 +845,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
             padding: EdgeInsets.symmetric(vertical: 38),
             child: Column(
               children: [
-                CircularProgressIndicator(color: SubberryColors.berry),
+                CircularProgressIndicator(color: SubberryColors.action),
                 SizedBox(height: 13),
                 Text(
                   'Loading subscription plans...',
@@ -944,7 +941,10 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
     padding: const EdgeInsets.fromLTRB(22, 12, 22, 104),
     children: [
       if (_hasDemoPlans) _demoPlansBanner(),
-      _PlansIntroduction(business: widget.business),
+      Text(
+        widget.business.name,
+        style: Theme.of(context).textTheme.headlineMedium,
+      ),
       MembershipEligibilityNotice(
         result: _eligibilityResult,
         businessName: widget.business.name,
@@ -962,7 +962,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
                 height: 14,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: SubberryColors.berry,
+                  color: SubberryColors.action,
                 ),
               ),
               SizedBox(width: 9),
@@ -1020,7 +1020,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
       const Text(
         'CHOOSE YOUR RHYTHM',
         style: TextStyle(
-          color: SubberryColors.berry,
+          color: SubberryColors.action,
           fontSize: 9,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.4,
@@ -1033,7 +1033,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
           child: Text(
             'DEMO PLAN OPTIONS',
             style: TextStyle(
-              color: SubberryColors.berry,
+              color: SubberryColors.action,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: .5,
@@ -1120,10 +1120,10 @@ class _SubscriptionBusinessSummary extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: SubberryColors.lavender,
+              color: SubberryColors.selection,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(business.icon, color: SubberryColors.berry, size: 23),
+            child: Icon(business.icon, color: SubberryColors.action, size: 23),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -1143,7 +1143,7 @@ class _SubscriptionBusinessSummary extends StatelessWidget {
                   Text(
                     business.category,
                     style: const TextStyle(
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1190,7 +1190,7 @@ class _CartSubscriptionPlanCard extends StatelessWidget {
           Text(
             plan.name,
             style: const TextStyle(
-              color: SubberryColors.aubergine,
+              color: SubberryColors.ink,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -1202,7 +1202,7 @@ class _CartSubscriptionPlanCard extends StatelessWidget {
               Text(
                 '₹${plan.price}',
                 style: const TextStyle(
-                  color: SubberryColors.aubergine,
+                  color: SubberryColors.ink,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1250,7 +1250,7 @@ class _CartSubscriptionPlanCard extends StatelessWidget {
                     const Icon(
                       Icons.check_rounded,
                       size: 15,
-                      color: Color(0xFF628C73),
+                      color: SubberryColors.action,
                     ),
                     const SizedBox(width: 7),
                     Expanded(
@@ -1268,100 +1268,6 @@ class _CartSubscriptionPlanCard extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _PlansIntroduction extends StatelessWidget {
-  const _PlansIntroduction({required this.business});
-
-  final Business business;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 12, 21),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF55315D), Color(0xFF2D1938), Color(0xFF28142F)],
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -3,
-            top: -13,
-            child: Container(
-              width: 112,
-              height: 112,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: .08),
-                  width: 19,
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 23,
-            bottom: -34,
-            child: Opacity(
-              opacity: .8,
-              child: const BerryMark(size: 48, light: true),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: const Text(
-                      'A LITTLE MORE LOCAL',
-                      style: TextStyle(
-                        color: SubberryColors.pink,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 15),
-              Text(
-                'Make room for\n${business.name}.',
-                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                  color: Colors.white,
-                  fontSize: 27,
-                  height: 1.08,
-                  letterSpacing: -.7,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'The best kind of regular comes with perks.',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .74),
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -1389,7 +1295,7 @@ class _InlineMembershipPlanCard extends StatelessWidget {
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(19),
       side: BorderSide(
-        color: selected ? SubberryColors.berry : SubberryColors.line,
+        color: selected ? SubberryColors.action : SubberryColors.line,
         width: selected ? 1.5 : 1,
       ),
     ),
@@ -1416,7 +1322,7 @@ class _InlineMembershipPlanCard extends StatelessWidget {
                   selected
                       ? Icons.radio_button_checked
                       : Icons.radio_button_off,
-                  color: SubberryColors.berry,
+                  color: SubberryColors.action,
                 ),
               ],
             ),
@@ -1467,7 +1373,7 @@ class _InlineMembershipPlanCard extends StatelessWidget {
             title: const Text(
               'View Benefits',
               style: TextStyle(
-                color: SubberryColors.berry,
+                color: SubberryColors.action,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -1482,7 +1388,7 @@ class _InlineMembershipPlanCard extends StatelessWidget {
                       const Icon(
                         Icons.check_rounded,
                         size: 15,
-                        color: Color(0xFF628C73),
+                        color: SubberryColors.action,
                       ),
                       const SizedBox(width: 7),
                       Expanded(
@@ -1543,15 +1449,15 @@ class _MembershipPlanCard extends StatelessWidget {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF4EDF5) : SubberryColors.paper,
+          color: selected ? SubberryColors.surface : SubberryColors.paper,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: selected ? SubberryColors.berry : SubberryColors.line,
+            color: selected ? SubberryColors.action : SubberryColors.line,
             width: selected ? 1.5 : 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: SubberryColors.aubergine.withValues(
+              color: SubberryColors.ink.withValues(
                 alpha: selected ? .08 : .035,
               ),
               blurRadius: selected ? 19 : 12,
@@ -1578,13 +1484,13 @@ class _MembershipPlanCard extends StatelessWidget {
                         height: 21,
                         decoration: BoxDecoration(
                           color: selected
-                              ? SubberryColors.berry
+                              ? SubberryColors.action
                               : Colors.transparent,
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: selected
-                                ? SubberryColors.berry
-                                : SubberryColors.lilac,
+                                ? SubberryColors.action
+                                : SubberryColors.selectionBorder,
                             width: 1.5,
                           ),
                         ),
@@ -1606,7 +1512,7 @@ class _MembershipPlanCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: SubberryColors.aubergine,
+                                color: SubberryColors.ink,
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1615,7 +1521,7 @@ class _MembershipPlanCard extends StatelessWidget {
                             Text(
                               '${plan.period.toUpperCase()} PLAN',
                               style: const TextStyle(
-                                color: SubberryColors.berry,
+                                color: SubberryColors.action,
                                 fontSize: 7,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: .65,
@@ -1632,27 +1538,17 @@ class _MembershipPlanCard extends StatelessWidget {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: SubberryColors.berry,
+                            color: SubberryColors.selection,
                             borderRadius: BorderRadius.circular(9),
                           ),
                           child: const Text(
                             'BEST VALUE',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: SubberryColors.ink,
                               fontSize: 8,
                               fontWeight: FontWeight.w800,
                               letterSpacing: .6,
                             ),
-                          ),
-                        )
-                      else
-                        Text(
-                          'FLEXIBLE',
-                          style: const TextStyle(
-                            color: SubberryColors.muted,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: .8,
                           ),
                         ),
                     ],
@@ -1664,7 +1560,7 @@ class _MembershipPlanCard extends StatelessWidget {
                       Text(
                         '₹${plan.price}',
                         style: const TextStyle(
-                          color: SubberryColors.aubergine,
+                          color: SubberryColors.ink,
                           fontSize: 28,
                           height: 1,
                           fontWeight: FontWeight.w800,
@@ -1676,7 +1572,7 @@ class _MembershipPlanCard extends StatelessWidget {
                         Text(
                           'SAVE ₹${(monthlyPrice! * 12) - plan.price}',
                           style: const TextStyle(
-                            color: Color(0xFF50785E),
+                            color: SubberryColors.action,
                             fontSize: 8,
                             fontWeight: FontWeight.w800,
                             letterSpacing: .2,
@@ -1709,7 +1605,7 @@ class _MembershipPlanCard extends StatelessWidget {
                     Text(
                       'Save ₹${(monthlyPrice! * 12) - plan.price} over monthly',
                       style: const TextStyle(
-                        color: SubberryColors.berry,
+                        color: SubberryColors.action,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1719,7 +1615,7 @@ class _MembershipPlanCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     child: Divider(
                       height: 1,
-                      color: SubberryColors.berry.withValues(alpha: .12),
+                      color: SubberryColors.action.withValues(alpha: .12),
                     ),
                   ),
                   ...plan.benefits.map(
@@ -1731,7 +1627,7 @@ class _MembershipPlanCard extends StatelessWidget {
                           const Icon(
                             Icons.check_rounded,
                             size: 15,
-                            color: Color(0xFF628C73),
+                            color: SubberryColors.action,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -1772,7 +1668,7 @@ class _SubscribeBar extends StatelessWidget {
         color: SubberryColors.paper,
         boxShadow: [
           BoxShadow(
-            color: SubberryColors.aubergine.withValues(alpha: .07),
+            color: SubberryColors.ink.withValues(alpha: .07),
             blurRadius: 18,
             offset: const Offset(0, -5),
           ),
@@ -1786,7 +1682,7 @@ class _SubscribeBar extends StatelessWidget {
           child: FilledButton(
             onPressed: onTap,
             style: FilledButton.styleFrom(
-              backgroundColor: SubberryColors.aubergine,
+              backgroundColor: SubberryColors.accent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),

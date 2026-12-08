@@ -41,6 +41,7 @@ dependencies:
   google_sign_in: ^7.2.0
   cloud_firestore: ^7.2.0
   cloud_functions: ^7.1.0
+  file_selector: ^1.1.0
   razorpay_flutter: ^1.4.7
   firebase_messaging: ^17.1.0
   qr_flutter: 4.1.0
@@ -69,6 +70,27 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/google_g.png
+    - assets/categories/
+    - assets/businesses/
+    - assets/fonts/poppins/OFL.txt
+    - assets/fonts/barlowcondensed/OFL.txt
+
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/poppins/Poppins-Regular.ttf
+        - asset: assets/fonts/poppins/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/poppins/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/poppins/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/poppins/Poppins-ExtraBold.ttf
+          weight: 800
+    - family: Barlow Condensed
+      fonts:
+        - asset: assets/fonts/barlowcondensed/BarlowCondensed-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

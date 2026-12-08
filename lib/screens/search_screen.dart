@@ -10,14 +10,14 @@ class SearchScreen extends StatefulWidget {
   const SearchScreen({
     super.key,
     required this.initialCategory,
-    required this.onBusinessTap,
     this.businessesStream,
     this.initialQuery,
+    this.requestRevision = 0,
   });
 
   final String? initialCategory;
   final String? initialQuery;
-  final ValueChanged<Business> onBusinessTap;
+  final int requestRevision;
   final Stream<List<Business>>? businessesStream;
 
   @override
@@ -26,6 +26,7 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   late final TextEditingController _controller;
+  final _scrollController = ScrollController();
   String _query = '';
   String _category = 'All';
   StreamSubscription<List<Business>>? _businessSubscription;
@@ -62,6 +63,17 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void didUpdateWidget(covariant SearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.requestRevision != widget.requestRevision ||
+        oldWidget.initialCategory != widget.initialCategory ||
+        oldWidget.initialQuery != widget.initialQuery) {
+      _query = widget.initialQuery ?? '';
+      _controller.text = _query;
+      final category = widget.initialCategory;
+      _category = category != null && _categories.contains(category)
+          ? category
+          : 'All';
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    }
     if (oldWidget.businessesStream != widget.businessesStream) {
       _listenToBusinesses(widget.businessesStream);
     }
@@ -104,6 +116,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     unawaited(_businessSubscription?.cancel());
     _controller.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -120,13 +133,12 @@ class _SearchScreenState extends State<SearchScreen> {
         .toLowerCase();
     final categoryMatches = switch (_category) {
       'All' => true,
-      'More' => !_categoryTerms.entries
-          .where((entry) => entry.key != 'More')
-          .any(
-            (entry) => entry.value.any(searchableBusiness.contains),
-          ),
-      _ =>
-        _categoryTerms[_category]!.any(searchableBusiness.contains),
+      'More' =>
+        !_categoryTerms.entries
+            .where((entry) => entry.key != 'More')
+            .any((entry) => entry.value.any(searchableBusiness.contains)),
+      _ => (_categoryTerms[_category] ?? [_category.toLowerCase()])
+          .any(searchableBusiness.contains),
     };
     return queryMatches && categoryMatches;
   }).toList();
@@ -179,138 +191,130 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final results = _results;
-    return SafeArea(
-      bottom: false,
-      child: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Text(
-                  'DISCOVER',
-                  style: TextStyle(
-                    color: SubberryColors.berry,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
+    final chipHeight = (MediaQuery.textScalerOf(context).scale(15) + 23)
+        .clamp(38.0, double.infinity)
+        .toDouble();
+    return CustomerTabBackground(
+      child: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          controller: _scrollController,
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  Text(
+                    'Find businesses',
+                    style: Theme.of(context).textTheme.headlineLarge
+                        ?.copyWith(fontSize: 29),
                   ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  'Find your next\nfavourite thing.',
-                  style: Theme.of(context).textTheme.headlineLarge
-                      ?.copyWith(fontSize: 30),
-                ),
-                const SizedBox(height: 9),
-                const Text(
-                  'Thoughtful places. Lovely little perks.',
-                  style: TextStyle(color: SubberryColors.muted, fontSize: 13),
-                ),
-                const SizedBox(height: 20),
-                SearchField(
-                  controller: _controller,
-                  autofocus: false,
-                  hintText: 'Coffee, dinner, a little treat...',
-                  onChanged: (value) => setState(() => _query = value),
-                  onFilterTap: _showFilters,
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _categories.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final category = _categories[index];
-                      final selected = category == _category;
-                      return ChoiceChip(
-                        label: Text(category),
-                        selected: selected,
-                        showCheckmark: false,
-                        onSelected: (value) =>
-                            setState(() => _category = category),
-                        backgroundColor: SubberryColors.paper,
-                        selectedColor: SubberryColors.berry,
-                        side: BorderSide(
-                          color: selected
-                              ? SubberryColors.berry
-                              : SubberryColors.line,
-                        ),
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : SubberryColors.ink,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      );
-                    },
+                  const SizedBox(height: 16),
+                  SearchField(
+                    controller: _controller,
+                    autofocus: false,
+                    hintText: 'Search businesses',
+                    onChanged: (value) => setState(() => _query = value),
+                    onFilterTap: _showFilters,
                   ),
-                ),
-                const SizedBox(height: 24),
-                SectionHeading(
-                  title: _query.isEmpty && _category == 'All'
-                      ? 'Picked for you'
-                      : 'Lovely little finds',
-                  subtitle: '${results.length} places to explore',
-                ),
-              ]),
-            ),
-          ),
-          if (_isLoadingBusinesses)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: CircularProgressIndicator(color: SubberryColors.berry),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: chipHeight,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _categories.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final category = _categories[index];
+                        final selected = category == _category;
+                        return ChoiceChip(
+                          label: Text(category),
+                          avatar: CategoryArtwork(category: category, size: 22),
+                          selected: selected,
+                          showCheckmark: false,
+                          onSelected: (value) =>
+                              setState(() => _category = category),
+                          backgroundColor: SubberryColors.paper,
+                          selectedColor: SubberryColors.selection,
+                          side: BorderSide(
+                            color: selected
+                                ? SubberryColors.action
+                                : SubberryColors.line,
+                          ),
+                          labelStyle: TextStyle(
+                            color: SubberryColors.ink,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SectionHeading(
+                    title: _query.isEmpty && _category == 'All'
+                        ? 'Explore businesses'
+                        : 'Search results',
+                    subtitle: '${results.length} places to explore',
+                  ),
+                ]),
               ),
-            )
-          else if (_businessLoadError != null)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Text(
-                    'Could not load businesses: $_businessLoadError',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: SubberryColors.muted,
-                      fontSize: 12,
+            ),
+            if (_isLoadingBusinesses)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: SubberryColors.action,
+                  ),
+                ),
+              )
+            else if (_businessLoadError != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Text(
+                      'Could not load businesses: $_businessLoadError',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: SubberryColors.muted,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            )
-          else if (results.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _EmptyResults(
-                onClear: () {
-                  _controller.clear();
-                  setState(() {
-                    _query = '';
-                    _category = 'All';
-                  });
-                },
-              ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
-              sliver: SliverList.separated(
-                itemCount: results.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 10),
-                itemBuilder: (context, index) => BusinessListTile(
-                  business: results[index],
-                  onTap: () => widget.onBusinessTap(results[index]),
+              )
+            else if (results.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _EmptyResults(
+                  onClear: () {
+                    _controller.clear();
+                    setState(() {
+                      _query = '';
+                      _category = 'All';
+                    });
+                  },
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
+                sliver: SliverList.separated(
+                  itemCount: results.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 10),
+                  itemBuilder: (context, index) =>
+                      BusinessListTile(business: results[index]),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -333,12 +337,12 @@ class _EmptyResults extends StatelessWidget {
               width: 66,
               height: 66,
               decoration: BoxDecoration(
-                color: SubberryColors.lavender,
+                color: SubberryColors.selection,
                 borderRadius: BorderRadius.circular(22),
               ),
               child: const Icon(
                 Icons.search_off_rounded,
-                color: SubberryColors.berry,
+                color: SubberryColors.action,
                 size: 29,
               ),
             ),

@@ -1120,7 +1120,7 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
     }
     if (widget.launchImmediately) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF4F5FA),
+        backgroundColor: SubberryColors.canvas,
         body: SafeArea(
           child: Center(
             child: Column(
@@ -1156,12 +1156,10 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back_rounded),
                     style: IconButton.styleFrom(
-                      foregroundColor: SubberryColors.aubergine,
+                      foregroundColor: SubberryColors.ink,
                       backgroundColor: SubberryColors.paper,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const BrandLockup(compact: true),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
@@ -1188,7 +1186,7 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
                   Text(
                     'SECURE CHECKOUT',
                     style: TextStyle(
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                       fontSize: 9,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.35,
@@ -1243,7 +1241,7 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
                   Container(
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: SubberryColors.lavender,
+                      color: SubberryColors.selection,
                       borderRadius: BorderRadius.circular(15),
                     ),
                     child: const Row(
@@ -1252,14 +1250,14 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
                         Icon(
                           Icons.lock_outline_rounded,
                           size: 16,
-                          color: SubberryColors.berry,
+                          color: SubberryColors.action,
                         ),
                         SizedBox(width: 9),
                         Expanded(
                           child: Text(
                             'Payment details are entered only in Razorpay’s secure checkout. Your membership activates after payment verification.',
                             style: TextStyle(
-                              color: SubberryColors.aubergine,
+                              color: SubberryColors.ink,
                               fontSize: 10,
                               height: 1.45,
                             ),
@@ -1317,12 +1315,12 @@ class _UnavailablePlanCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: SubberryColors.lavender,
+              color: SubberryColors.selection,
               borderRadius: BorderRadius.circular(13),
             ),
             child: const Icon(
               Icons.info_outline_rounded,
-              color: SubberryColors.berry,
+              color: SubberryColors.action,
             ),
           ),
           const SizedBox(width: 12),
@@ -1333,7 +1331,7 @@ class _UnavailablePlanCard extends StatelessWidget {
                 const Text(
                   'Plan unavailable',
                   style: TextStyle(
-                    color: SubberryColors.aubergine,
+                    color: SubberryColors.ink,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1368,18 +1366,7 @@ class _SelectedPlanCard extends StatelessWidget {
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF55315D), Color(0xFF2D1938), Color(0xFF28142F)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: SubberryColors.berry.withValues(alpha: .16),
-            blurRadius: 20,
-            offset: const Offset(0, 9),
-          ),
-        ],
+        color: SubberryColors.paper,
       ),
       child: Stack(
         children: [
@@ -1392,7 +1379,7 @@ class _SelectedPlanCard extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: .09),
+                  color: SubberryColors.ink.withValues(alpha: .09),
                   width: 15,
                 ),
               ),
@@ -1403,7 +1390,7 @@ class _SelectedPlanCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const BerryMark(size: 28, light: true),
+                  const BerryMark(size: 28),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1411,7 +1398,7 @@ class _SelectedPlanCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: .74),
+                        color: SubberryColors.ink.withValues(alpha: .74),
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.1,
@@ -1424,13 +1411,13 @@ class _SelectedPlanCard extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: SubberryColors.gold.withValues(alpha: .16),
+                      color: SubberryColors.action.withValues(alpha: .16),
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Text(
                       plan.period.toUpperCase(),
                       style: const TextStyle(
-                        color: SubberryColors.gold,
+                        color: SubberryColors.action,
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
                         letterSpacing: .8,
@@ -1443,7 +1430,7 @@ class _SelectedPlanCard extends StatelessWidget {
               Text(
                 plan.name,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: SubberryColors.ink,
                   fontSize: 23,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -.55,
@@ -1453,7 +1440,7 @@ class _SelectedPlanCard extends StatelessWidget {
               Text(
                 '${plan.duration} of good things, starting today.',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: .72),
+                  color: SubberryColors.ink.withValues(alpha: .72),
                   fontSize: 10,
                 ),
               ),
@@ -1462,7 +1449,7 @@ class _SelectedPlanCard extends StatelessWidget {
                 children: [
                   const Icon(
                     Icons.star_rounded,
-                    color: SubberryColors.gold,
+                    color: SubberryColors.action,
                     size: 16,
                   ),
                   const SizedBox(width: 5),
@@ -1470,7 +1457,7 @@ class _SelectedPlanCard extends StatelessWidget {
                     child: Text(
                       'Member at ${business.name}',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: SubberryColors.ink,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1479,7 +1466,7 @@ class _SelectedPlanCard extends StatelessWidget {
                   Text(
                     '₹${plan.price}',
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: SubberryColors.ink,
                       fontSize: 19,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -.3,
@@ -1509,7 +1496,7 @@ class _PaymentMethodsHeading extends StatelessWidget {
         Text(
           title,
           style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(color: SubberryColors.aubergine, fontSize: 14),
+              ?.copyWith(color: SubberryColors.ink, fontSize: 14),
         ),
         const SizedBox(height: 3),
         Text(
@@ -1552,10 +1539,10 @@ class _PaymentMethodCard extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: SubberryColors.lavender,
+                  color: SubberryColors.selection,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: SubberryColors.berry, size: 19),
+                child: Icon(icon, color: SubberryColors.action, size: 19),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -1565,7 +1552,7 @@ class _PaymentMethodCard extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        color: SubberryColors.aubergine,
+                        color: SubberryColors.ink,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1726,7 +1713,7 @@ class _OrderSummary extends StatelessWidget {
                 child: Text(
                   'Due today',
                   style: TextStyle(
-                    color: SubberryColors.aubergine,
+                    color: SubberryColors.ink,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1735,7 +1722,7 @@ class _OrderSummary extends StatelessWidget {
               Text(
                 '₹${plan.price}',
                 style: const TextStyle(
-                  color: SubberryColors.aubergine,
+                  color: SubberryColors.ink,
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1762,7 +1749,7 @@ class _ConfirmBar extends StatelessWidget {
         color: SubberryColors.paper,
         boxShadow: [
           BoxShadow(
-            color: SubberryColors.aubergine.withValues(alpha: .07),
+            color: SubberryColors.ink.withValues(alpha: .07),
             blurRadius: 18,
             offset: const Offset(0, -5),
           ),
@@ -1776,7 +1763,7 @@ class _ConfirmBar extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onTap,
             style: FilledButton.styleFrom(
-              backgroundColor: SubberryColors.aubergine,
+              backgroundColor: SubberryColors.accent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -1844,10 +1831,6 @@ class _DemoPurchaseSuccessScreenState extends State<DemoPurchaseSuccessScreen>
           padding: const EdgeInsets.fromLTRB(26, 22, 26, 20),
           child: Column(
             children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: BrandLockup(compact: true),
-              ),
               const Spacer(),
               ScaleTransition(
                 scale: _scale,
@@ -1856,18 +1839,10 @@ class _DemoPurchaseSuccessScreenState extends State<DemoPurchaseSuccessScreen>
                   height: 118,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFF0E8F2),
-                        Color(0xFFD8C2DF),
-                        Color(0xFFB88CBE),
-                      ],
-                    ),
+                    color: SubberryColors.selection,
                     boxShadow: [
                       BoxShadow(
-                        color: SubberryColors.berry.withValues(alpha: .16),
+                        color: SubberryColors.action.withValues(alpha: .16),
                         blurRadius: 28,
                         offset: const Offset(0, 12),
                       ),
@@ -1898,7 +1873,7 @@ class _DemoPurchaseSuccessScreenState extends State<DemoPurchaseSuccessScreen>
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F0E9),
+                  color: SubberryColors.selection,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Row(
@@ -1906,14 +1881,14 @@ class _DemoPurchaseSuccessScreenState extends State<DemoPurchaseSuccessScreen>
                     Icon(
                       Icons.check_circle_rounded,
                       size: 15,
-                      color: Color(0xFF628C73),
+                      color: SubberryColors.action,
                     ),
                     SizedBox(width: 7),
                     Expanded(
                       child: Text(
                         'Demo success · no payment was made',
                         style: TextStyle(
-                          color: Color(0xFF446C53),
+                          color: SubberryColors.action,
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1929,7 +1904,7 @@ class _DemoPurchaseSuccessScreenState extends State<DemoPurchaseSuccessScreen>
                 child: FilledButton(
                   onPressed: _returnToApp,
                   style: FilledButton.styleFrom(
-                    backgroundColor: SubberryColors.aubergine,
+                    backgroundColor: SubberryColors.accent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(17),
                     ),

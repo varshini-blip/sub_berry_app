@@ -25,6 +25,7 @@ import 'screens/login_selection_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/welcome_screens.dart';
 import 'models/business_access.dart';
+import 'models/business_kyc.dart';
 import 'services/auth_service.dart';
 import 'services/customer_cart_service.dart';
 import 'services/customer_notification_service.dart';
@@ -90,12 +91,16 @@ class AppFlow extends StatefulWidget {
 
 class _AppFlowState extends State<AppFlow> {
   _AppStage _stage = _AppStage.splash;
-  int _selectedTab = 0;
+  final _customerTabHistory = <int>[0];
+  int get _selectedTab => _customerTabHistory.last;
   String? _searchCategory;
-  String? _searchQuery;
+  int _searchRequest = 0;
   String? _authSetupError;
   bool _isGuestSession = false;
   bool _googleMobileSetupPending = false;
+  bool _leavingSetup = false;
+  ({String name, String mobile})? _businessRegistrationDetails;
+  bool _startedBusinessRegistration = false;
   bool _showActiveSubscriptionsOnly = false;
   bool _isBusinessAccount = false;
   BusinessAccess _businessAccess = const BusinessAccess.none();
@@ -105,8 +110,6 @@ class _AppFlowState extends State<AppFlow> {
   bool _returnToBusinessLoginAfterSignOut = false;
   String? _guestName;
   String? _guestEmail;
-  Stream<List<Business>>? _businessesStream;
-  Stream<List<Business>>? _trendingBusinessesStream;
   final Set<String> _customerProfileSyncs = {};
 
   StreamSubscription<bool>? _authSubscription;
@@ -117,25 +120,7 @@ class _AppFlowState extends State<AppFlow> {
   @override
   void initState() {
     super.initState();
-    _businessesStream = _createBusinessesStream();
-    _trendingBusinessesStream = _createTrendingBusinessesStream();
     _restoreAuthSession();
-  }
-
-  Stream<List<Business>> _createBusinessesStream() =>
-      _customerRepository.watchPublishedBusinesses().asBroadcastStream();
-
-  Stream<List<Business>> _createTrendingBusinessesStream() =>
-      _customerRepository.watchTrendingBusinesses().asBroadcastStream();
-
-  void _retryBusinessFeed() {
-    setState(() => _businessesStream = _createBusinessesStream());
-  }
-
-  void _retryTrendingBusinessFeed() {
-    setState(
-      () => _trendingBusinessesStream = _createTrendingBusinessesStream(),
-    );
   }
 
   Future<void> _restoreAuthSession() async {
@@ -171,13 +156,16 @@ class _AppFlowState extends State<AppFlow> {
     if (!mounted) return;
 
     if (isAuthenticated) {
-      if (_googleMobileSetupPending) return;
+      if (_googleMobileSetupPending ||
+          (_startedBusinessRegistration && _stage == _AppStage.businessLogin)) {
+        return;
+      }
       setState(() {
         _isGuestSession = false;
         _guestName = null;
         _guestEmail = null;
         _stage = _AppStage.resolvingAccess;
-        _selectedTab = 0;
+        _recordCustomerTab(0);
       });
       unawaited(_resolveAuthenticatedExperience());
     } else {
@@ -197,6 +185,8 @@ class _AppFlowState extends State<AppFlow> {
 
   void _startLogin(_LoginIntent intent) {
     setState(() {
+      _businessRegistrationDetails = null;
+      _startedBusinessRegistration = false;
       _loginIntent = intent;
       _isBusinessAccount = false;
       _businessAccess = const BusinessAccess.none();
@@ -256,6 +246,8 @@ class _AppFlowState extends State<AppFlow> {
 
   Future<BusinessWorkspaceResolution> _submitBusinessRegistration(
     Map<String, String> values,
+    Map<BusinessKycKind, BusinessKycDocument> documents,
+    Map<String, String> kycDetails,
   ) async {
     final gateway = switch (widget.authService) {
       BusinessWorkspaceGateway value => value,
@@ -266,13 +258,16 @@ class _AppFlowState extends State<AppFlow> {
     final resolution = await gateway.submitBusinessRegistration(
       businessName: values['businessName'] ?? '',
       category: values['category'] ?? '',
-      description: values['description'] ?? '',
+      businessRegistrationId: values['businessRegistrationId'] ?? '',
+      pan: values['pan'] ?? '',
       businessEmail: values['businessEmail'] ?? '',
       businessPhone: values['businessPhone'] ?? '',
       ownerName: values['ownerName'] ?? '',
       registeredAddress: values['registeredAddress'] ?? '',
       operatingAddress: values['operatingAddress'] ?? '',
       gstin: values['gstin'],
+      documents: documents,
+      kycDetails: kycDetails,
     );
     if (mounted) {
       setState(() => _businessWorkspaceResolution = resolution);
@@ -281,6 +276,7 @@ class _AppFlowState extends State<AppFlow> {
   }
 
   Future<BusinessWorkspaceResolution> _refreshBusinessWorkspace() async {
+    final generation = _accessResolutionGeneration;
     final gateway = switch (widget.authService) {
       BusinessWorkspaceGateway value => value,
       _ => throw const AuthServiceException(
@@ -288,10 +284,132 @@ class _AppFlowState extends State<AppFlow> {
       ),
     };
     final resolution = await gateway.resolveBusinessWorkspace();
-    if (mounted) {
+    if (mounted && generation == _accessResolutionGeneration) {
       setState(() => _businessWorkspaceResolution = resolution);
     }
     return resolution;
+  }
+
+  bool _openingRegistrationEditor = false;
+
+  Future<void> _editBusinessRegistration(
+    BuildContext context,
+    Map<String, dynamic> profile,
+  ) async {
+    final auth = widget.authService;
+    final gateway = switch (auth) {
+      BusinessWorkspaceGateway value => value,
+      _ => null,
+    };
+    final businessId = _businessAccess.businessId;
+    if (_openingRegistrationEditor ||
+        gateway == null ||
+        _businessAccess.role != BusinessRole.owner ||
+        _stage != _AppStage.business ||
+        businessId == null) {
+      return;
+    }
+    _openingRegistrationEditor = true;
+    try {
+      final cached = _businessWorkspaceResolution;
+      bool isApproved(BusinessWorkspaceResolution? resolution) =>
+          resolution?.businessId == businessId &&
+          resolution?.status == BusinessWorkspaceStatus.approved;
+
+      Future<BusinessWorkspaceResolution>? pendingWorkspace;
+
+      Widget editor(BusinessWorkspaceResolution resolution) {
+        return BusinessOnboardingScreen(
+          resolution: BusinessWorkspaceResolution(
+            status: resolution.status,
+            businessId: resolution.businessId,
+            registrationPan: resolution.registrationPan,
+            business: {
+              ...resolution.business,
+              for (final key in [
+                'name',
+                'category',
+                'contactEmail',
+                'phone',
+                'address',
+              ])
+                if (profile[key] case final String value) key: value,
+            },
+          ),
+          editingProfile: true,
+          username: auth.displayName,
+          onRefresh: _refreshBusinessWorkspace,
+          onApproved: _openApprovedBusinessWorkspace,
+          onSignOut: () => unawaited(_signOut()),
+          onSubmit: (values, documents, details) =>
+              gateway.submitBusinessRegistration(
+                businessName: values['businessName']!,
+                category: values['category']!,
+                businessRegistrationId: businessId,
+                pan: values['pan']!,
+                businessEmail: values['businessEmail']!,
+                businessPhone: values['businessPhone']!,
+                ownerName: values['ownerName']!,
+                registeredAddress: values['registeredAddress']!,
+                operatingAddress: values['operatingAddress']!,
+                gstin: values['gstin'],
+                documents: documents,
+                kycDetails: details,
+                profileUpdate: true,
+              ),
+        );
+      }
+
+      final result = await Navigator.of(context)
+          .push<BusinessWorkspaceResolution>(
+            MaterialPageRoute(
+              builder: (_) => isApproved(cached)
+                  ? editor(cached!)
+                  : FutureBuilder<BusinessWorkspaceResolution>(
+                      future: pendingWorkspace ??= _refreshBusinessWorkspace(),
+                      builder: (context, snapshot) {
+                        final resolution = snapshot.data;
+                        if (isApproved(resolution)) return editor(resolution!);
+                        return Scaffold(
+                          appBar: AppBar(title: const Text('Edit Details')),
+                          body: Center(
+                            child:
+                                snapshot.connectionState == ConnectionState.done
+                                ? const Text(
+                                    'Your approved business is unavailable.',
+                                  )
+                                : const CircularProgressIndicator(),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          );
+      if (!mounted ||
+          result == null ||
+          _stage != _AppStage.business ||
+          _businessAccess.businessId != businessId) {
+        return;
+      }
+      setState(() {
+        _businessWorkspaceResolution = result;
+        _stage = _AppStage.businessOnboarding;
+      });
+    } on Object catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is AuthServiceException
+                  ? error.message
+                  : 'Could not open Edit Details. Please try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _openingRegistrationEditor = false;
+    }
   }
 
   Future<void> _openApprovedBusinessWorkspace() async {
@@ -309,7 +427,7 @@ class _AppFlowState extends State<AppFlow> {
       _isBusinessAccount = true;
       _stage = _AppStage.business;
       _authSetupError = null;
-      _selectedTab = 0;
+      _recordCustomerTab(0);
     });
   }
 
@@ -338,6 +456,7 @@ class _AppFlowState extends State<AppFlow> {
       businessId: application.businessId,
       decision: decision,
       reason: reason,
+      registrationRevision: application.registrationRevision,
     );
   }
 
@@ -356,7 +475,7 @@ class _AppFlowState extends State<AppFlow> {
         BusinessReviewGateway value => value,
         _ => null,
       };
-      if (loginIntent == _LoginIntent.business && reviewGateway != null) {
+      if (loginIntent != _LoginIntent.customer && reviewGateway != null) {
         final canReview = await reviewGateway.canReviewBusinessApplications();
         if (!mounted || generation != _accessResolutionGeneration) return;
         if (canReview) {
@@ -375,6 +494,17 @@ class _AppFlowState extends State<AppFlow> {
       if (loginIntent == _LoginIntent.business && businessGateway != null) {
         final resolution = await businessGateway.resolveBusinessWorkspace();
         if (!mounted || generation != _accessResolutionGeneration) return;
+        final auth = widget.authService;
+        if (resolution.status == BusinessWorkspaceStatus.registrationRequired &&
+            resolution.businessId != null &&
+            auth is FirebaseAuthService) {
+          final draft = await auth.syncBusinessRegistrationDraft(
+            _businessRegistrationDetails,
+            businessId: resolution.businessId!,
+          );
+          if (!mounted || generation != _accessResolutionGeneration) return;
+          _businessRegistrationDetails = draft;
+        }
         if (resolution.status == BusinessWorkspaceStatus.approved) {
           final access = await widget.authService.loadBusinessAccess();
           if (!mounted || generation != _accessResolutionGeneration) return;
@@ -390,7 +520,7 @@ class _AppFlowState extends State<AppFlow> {
             _businessWorkspaceResolution = resolution;
             _authSetupError = null;
             _stage = _AppStage.business;
-            _selectedTab = 0;
+            _recordCustomerTab(0);
           });
         } else {
           setState(() {
@@ -399,7 +529,7 @@ class _AppFlowState extends State<AppFlow> {
             _businessWorkspaceResolution = resolution;
             _authSetupError = null;
             _stage = _AppStage.businessOnboarding;
-            _selectedTab = 0;
+            _recordCustomerTab(0);
           });
         }
         return;
@@ -410,9 +540,11 @@ class _AppFlowState extends State<AppFlow> {
           : await widget.authService.loadBusinessAccess();
       if (!mounted || generation != _accessResolutionGeneration) return;
       var isBusinessAccount = false;
+      BusinessWorkspaceResolution? workspaceResolution;
       if (businessGateway != null && loginIntent != _LoginIntent.customer) {
         final resolution = await businessGateway.resolveBusinessWorkspace();
         if (!mounted || generation != _accessResolutionGeneration) return;
+        workspaceResolution = resolution;
         isBusinessAccount = resolution.isTrustedBusinessAccount;
         if (resolution.status == BusinessWorkspaceStatus.approved &&
             isBusinessAccount) {
@@ -441,6 +573,7 @@ class _AppFlowState extends State<AppFlow> {
           'Sign out and back in after access is provisioned.';
       setState(() {
         _businessAccess = access;
+        _businessWorkspaceResolution = workspaceResolution;
         _isBusinessAccount = isBusinessAccount;
         if (loginIntent == _LoginIntent.business && !hasBusinessAccess) {
           _authSetupError = missingBusinessAccessMessage;
@@ -453,7 +586,7 @@ class _AppFlowState extends State<AppFlow> {
             null => hasBusinessAccess ? _AppStage.business : _AppStage.customer,
           };
         }
-        _selectedTab = 0;
+        _recordCustomerTab(0);
       });
       final isCustomer =
           loginIntent == _LoginIntent.customer ||
@@ -488,7 +621,7 @@ class _AppFlowState extends State<AppFlow> {
         _stage = loginIntent == _LoginIntent.business
             ? _AppStage.businessLogin
             : _AppStage.customer;
-        _selectedTab = 0;
+        _recordCustomerTab(0);
       });
     }
   }
@@ -543,7 +676,7 @@ class _AppFlowState extends State<AppFlow> {
     setState(() {
       _loginIntent = _LoginIntent.customer;
       _stage = _AppStage.customer;
-      _selectedTab = 0;
+      _recordCustomerTab(0);
     });
   }
 
@@ -609,13 +742,15 @@ class _AppFlowState extends State<AppFlow> {
       _businessAccess = const BusinessAccess.none();
       _isBusinessAccount = false;
       _businessWorkspaceResolution = null;
+      _businessRegistrationDetails = null;
+      _startedBusinessRegistration = false;
+      _googleMobileSetupPending = false;
       _loginIntent = returnToBusinessLogin ? _LoginIntent.business : null;
       _isGuestSession = false;
       _guestName = null;
       _guestEmail = null;
       _searchCategory = null;
-      _searchQuery = null;
-      _selectedTab = 0;
+      _recordCustomerTab(0);
       _stage = returnToBusinessLogin
           ? _AppStage.businessLogin
           : _AppStage.loginSelection;
@@ -645,23 +780,30 @@ class _AppFlowState extends State<AppFlow> {
   }
 
   void _openSearch([String? category]) {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _businessesStream = _createBusinessesStream();
       _searchCategory = category;
-      _searchQuery = null;
-      _selectedTab = 1;
+      _searchRequest++;
+      _recordCustomerTab(1);
     });
   }
 
-  void _openCart() {
+  void _openCart([Business? business]) {
     final repository = _customerRepository;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => CartScreen(
+          business: business,
+          onOpenBusinessBag: _openCart,
+          onOpenBusinessDiscounts: (business) =>
+              _openDiscounts(business: business),
           planRecordsStreamBuilder: _watchCustomerBusinessPlans,
           customerId: _isGuestSession ? null : widget.authService.userId,
           customerSubscriptionsStreamBuilder:
               repository.watchCustomerSubscriptions,
+          watchLoyaltyMember: repository is FirestoreRepository
+              ? repository.watchLoyaltyMember
+              : null,
           onViewMyMembership: _openMyMembership,
           onViewBusinessPlans: (business) =>
               _openBusiness(business, showMembershipPlans: true),
@@ -714,8 +856,11 @@ class _AppFlowState extends State<AppFlow> {
               MaterialPageRoute<void>(
                 builder: (checkoutContext) => MembershipCheckoutScreen(
                   items: CustomerCartService.instance.items
-                      .where((item) => item.businessId == business.id &&
-                          item.planId == businessBasicPlanRecord.id)
+                      .where(
+                        (item) =>
+                            item.businessId == business.id &&
+                            item.planId == businessBasicPlanRecord.id,
+                      )
                       .toList(growable: false),
                   planRecordsStreamBuilder: _watchCustomerBusinessPlans,
                   onPayRealItem: (item, selection) => startCartPayment(
@@ -819,7 +964,7 @@ class _AppFlowState extends State<AppFlow> {
       case ProfileDestination.activeSubscriptions:
         _openSubscriptions(activeOnly: true);
       case ProfileDestination.transactions:
-        setState(() => _selectedTab = 3);
+        setState(() => _recordCustomerTab(3));
       case ProfileDestination.membership:
         _openMembership();
       case ProfileDestination.discounts:
@@ -859,7 +1004,7 @@ class _AppFlowState extends State<AppFlow> {
   void _openSubscriptions({required bool activeOnly}) {
     setState(() {
       _showActiveSubscriptionsOnly = activeOnly;
-      _selectedTab = 2;
+      _recordCustomerTab(2);
     });
   }
 
@@ -870,7 +1015,7 @@ class _AppFlowState extends State<AppFlow> {
       case CustomerQuickLink.activeSubscriptions:
         _openSubscriptions(activeOnly: true);
       case CustomerQuickLink.transactions:
-        setState(() => _selectedTab = 3);
+        setState(() => _recordCustomerTab(3));
       case CustomerQuickLink.membership:
         _openMembership();
       case CustomerQuickLink.discounts:
@@ -892,10 +1037,14 @@ class _AppFlowState extends State<AppFlow> {
     );
   }
 
-  void _openDiscounts({bool autoStartSubscription = false}) {
+  void _openDiscounts({
+    bool autoStartSubscription = false,
+    Business? business,
+  }) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CustomerDiscountsScreen(
+          business: business,
           customerName: _isGuestSession
               ? _guestName
               : widget.authService.displayName,
@@ -923,38 +1072,28 @@ class _AppFlowState extends State<AppFlow> {
     );
   }
 
-  Widget _customerPage() {
-    return switch (_selectedTab) {
+  Widget _customerPage(int index, _CustomerTabsState tabs) {
+    return switch (index) {
       0 => HomeScreen(
         key: const ValueKey('discover'),
         userName: _isGuestSession ? _guestName : widget.authService.displayName,
         onSearch: _openSearch,
         onCategorySelected: (category) => _openSearch(category),
         onCart: _openCart,
+        onBusinessBag: _openCart,
+        onBusinessDiscounts: (business) => _openDiscounts(business: business),
         onNotifications: _openNotifications,
-        onProfile: () => setState(() => _selectedTab = 4),
-        onBusinessTap: _openBusiness,
-        businessesStream: _businessesStream,
-        trendingBusinessesStream: _trendingBusinessesStream,
+        onProfile: () => setState(() => _recordCustomerTab(4)),
+        businessesStream: tabs.businesses,
+        trendingBusinessesStream: tabs.trending,
         onRetryBusinesses: widget.authService is FirebaseAuthService
-            ? _retryBusinessFeed
+            ? tabs.retryBusinesses
             : null,
         onRetryTrendingBusinesses: widget.authService is FirebaseAuthService
-            ? _retryTrendingBusinessFeed
+            ? tabs.retryTrending
             : null,
         customerId: _isGuestSession ? null : widget.authService.userId,
-        customerSubscriptionsStream:
-            !_isGuestSession && widget.authService.userId != null
-            ? _customerRepository.watchCustomerSubscriptions(
-                widget.authService.userId!,
-              )
-            : null,
-        customerTransactionsStream:
-            !_isGuestSession && widget.authService.userId != null
-            ? _customerRepository.watchCustomerTransactions(
-                widget.authService.userId!,
-              )
-            : null,
+        customerSubscriptionsStream: tabs.memberships,
         customerUsageLoader: _customerRepository.loadCustomerBusinessUsage,
         customerBusinessesLoader:
             _customerRepository.loadPublishedBusinessesByIds,
@@ -962,11 +1101,9 @@ class _AppFlowState extends State<AppFlow> {
         onCustomerQuickLink: _openCustomerQuickLink,
       ),
       1 => SearchScreen(
-        key: ValueKey('search-$_searchCategory-$_searchQuery'),
         initialCategory: _searchCategory,
-        initialQuery: _searchQuery,
-        onBusinessTap: _openBusiness,
-        businessesStream: _businessesStream,
+        requestRevision: _searchRequest,
+        businessesStream: tabs.search,
       ),
       2 => CustomerSubscriptionsScreen(
         key: ValueKey('customer-subscriptions-$_showActiveSubscriptionsOnly'),
@@ -998,8 +1135,60 @@ class _AppFlowState extends State<AppFlow> {
     };
   }
 
+  void _recordCustomerTab(int index) {
+    if (index == _selectedTab) return;
+    if (index == 0) _customerTabHistory.clear();
+    _customerTabHistory.add(index);
+  }
+
+  bool get _canExitRoot => switch (_stage) {
+    _AppStage.customer => _selectedTab == 0,
+    _AppStage.business => true,
+    _ => false,
+  };
+
+  void _handleRootBack() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    switch (_stage) {
+      case _AppStage.customer:
+        if (_selectedTab != 0) setState(_customerTabHistory.removeLast);
+      case _AppStage.customerLogin || _AppStage.businessLogin:
+        _backToLoginSelection();
+      case _AppStage.customerMobileNumber:
+        unawaited(_leaveSetupOnBack(returnToBusinessLogin: false));
+      case _AppStage.businessOnboarding || _AppStage.businessVerificationAdmin:
+        unawaited(_leaveSetupOnBack(returnToBusinessLogin: true));
+      default:
+        break;
+    }
+  }
+
+  Future<void> _leaveSetupOnBack({required bool returnToBusinessLogin}) async {
+    if (_leavingSetup) return;
+    _leavingSetup = true;
+    try {
+      await _signOut(
+        unregisterCustomerNotifications: false,
+        returnToBusinessLogin: returnToBusinessLogin,
+      );
+      if (mounted && !returnToBusinessLogin && _stage == _AppStage.loginSelection) {
+        _startLogin(_LoginIntent.customer);
+      }
+    } finally {
+      _leavingSetup = false;
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: _canExitRoot,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _handleRootBack();
+    },
+    child: _buildStage(context),
+  );
+
+  Widget _buildStage(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -1011,6 +1200,23 @@ class _AppFlowState extends State<AppFlow> {
         duration: const Duration(milliseconds: 260),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.center,
+          children: [
+            for (final child in [...previous, ?current])
+              IgnorePointer(
+                key: child.key,
+                ignoring: child != current,
+                child: ExcludeFocus(
+                  excluding: child != current,
+                  child: ExcludeSemantics(
+                    excluding: child != current,
+                    child: child,
+                  ),
+                ),
+              ),
+          ],
+        ),
         child: switch (_stage) {
           _AppStage.splash => SplashScreen(
             key: const ValueKey('splash'),
@@ -1034,7 +1240,7 @@ class _AppFlowState extends State<AppFlow> {
                 _guestName = null;
                 _guestEmail = null;
                 _stage = _AppStage.customer;
-                _selectedTab = 0;
+                _recordCustomerTab(0);
               });
             },
           ),
@@ -1055,7 +1261,7 @@ class _AppFlowState extends State<AppFlow> {
               _guestName = null;
               _guestEmail = null;
               _stage = _AppStage.customer;
-              _selectedTab = 0;
+              _recordCustomerTab(0);
             }),
             onBack: _backToLoginSelection,
           ),
@@ -1071,6 +1277,10 @@ class _AppFlowState extends State<AppFlow> {
             authenticationSetupError: _authSetupError,
             onAuthenticated: _onAuthenticated,
             onBack: _backToLoginSelection,
+            onRegistrationDetails: (details) {
+              _businessRegistrationDetails = details;
+              _startedBusinessRegistration = details != null;
+            },
           ),
           _AppStage.businessOnboarding => BusinessOnboardingScreen(
             key: const ValueKey('business-onboarding'),
@@ -1080,8 +1290,17 @@ class _AppFlowState extends State<AppFlow> {
                   status: BusinessWorkspaceStatus.registrationRequired,
                 ),
             onSubmit: _submitBusinessRegistration,
+            onSaveDetails: switch (widget.authService) {
+              FirebaseAuthService auth => auth.saveBusinessDetailsDraft,
+              _ => null,
+            },
+            username: widget.authService.displayName,
+            openRegistrationForm: _startedBusinessRegistration,
+            initialBusinessName: _businessRegistrationDetails?.name,
+            initialBusinessPhone: _businessRegistrationDetails?.mobile,
             onRefresh: _refreshBusinessWorkspace,
             onApproved: _openApprovedBusinessWorkspace,
+            watchApproval: widget.authService is FirebaseAuthService,
             onSignOut: () => unawaited(_signOut()),
           ),
           _AppStage.businessVerificationAdmin =>
@@ -1094,32 +1313,24 @@ class _AppFlowState extends State<AppFlow> {
           _AppStage.resolvingAccess => const Scaffold(
             key: ValueKey('resolving-access'),
             body: Center(
-              child: CircularProgressIndicator(color: SubberryColors.berry),
+              child: CircularProgressIndicator(color: SubberryColors.action),
             ),
           ),
           _AppStage.customer => Scaffold(
             key: const ValueKey('customer'),
-            body: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: _customerPage(),
+            body: _CustomerTabs(
+              key: ValueKey(_isGuestSession ? null : widget.authService.userId),
+              index: _selectedTab,
+              customerId: _isGuestSession ? null : widget.authService.userId,
+              repository: _customerRepository,
+              buildTab: _customerPage,
             ),
             bottomNavigationBar: SubberryNavigationBar(
               selectedIndex: _selectedTab,
               onSelected: (index) {
-                setState(() {
-                  _selectedTab = index;
-                  if (index == 0 || index == 1) {
-                    _businessesStream = _createBusinessesStream();
-                  }
-                  if (index == 0) {
-                    _trendingBusinessesStream =
-                        _createTrendingBusinessesStream();
-                  }
-                  if (index == 1) {
-                    _searchCategory = null;
-                    _searchQuery = null;
-                  }
-                });
+                if (index == _selectedTab) return;
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _recordCustomerTab(index));
               },
             ),
           ),
@@ -1128,9 +1339,108 @@ class _AppFlowState extends State<AppFlow> {
             access: _businessAccess,
             onSwitchToCustomer: _switchToCustomer,
             onSignOut: _signOutBusiness,
+            repository: widget.customerRepository is FirestoreRepository
+                ? widget.customerRepository as FirestoreRepository
+                : null,
+            onEditRegistration: widget.authService is BusinessWorkspaceGateway
+                ? (profile) =>
+                      unawaited(_editBusinessRegistration(context, profile))
+                : null,
           ),
         },
       ),
+    );
+  }
+}
+
+class _CustomerTabs extends StatefulWidget {
+  const _CustomerTabs({
+    super.key,
+    required this.index,
+    required this.customerId,
+    required this.repository,
+    required this.buildTab,
+  });
+
+  final int index;
+  final String? customerId;
+  final CustomerDataRepository repository;
+  final Widget Function(int, _CustomerTabsState) buildTab;
+
+  @override
+  State<_CustomerTabs> createState() => _CustomerTabsState();
+}
+
+class _CustomerTabsState extends State<_CustomerTabs> {
+  static const _tabCount = 5;
+  final _scrollControllers = <int, ScrollController>{};
+  late Stream<List<Business>> businesses;
+  late Stream<List<Business>> trending;
+  late Stream<List<Business>> search;
+  Stream<List<FirestoreDocument>>? memberships;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStreams();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CustomerTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.customerId != widget.customerId) {
+      _loadStreams();
+    }
+  }
+
+  void _loadStreams() {
+    businesses = widget.repository.watchPublishedBusinesses();
+    trending = widget.repository.watchTrendingBusinesses();
+    search = widget.repository.watchPublishedBusinesses();
+    final uid = widget.customerId;
+    memberships = uid == null
+        ? null
+        : widget.repository.watchCustomerSubscriptions(uid);
+  }
+
+  void retryBusinesses() => setState(() {
+    businesses = widget.repository.watchPublishedBusinesses();
+  });
+
+  void retryTrending() => setState(() {
+    trending = widget.repository.watchTrendingBusinesses();
+  });
+
+  @override
+  void dispose() {
+    for (final controller in _scrollControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _scrollControllers.putIfAbsent(widget.index, ScrollController.new);
+    return IndexedStack(
+      index: widget.index,
+      sizing: StackFit.expand,
+      children: List.generate(_tabCount, (index) {
+        final controller = _scrollControllers[index];
+        if (controller == null) return const SizedBox.shrink();
+        final active = index == widget.index;
+        return TickerMode(
+          enabled: active,
+          child: ExcludeFocus(
+            excluding: !active,
+            child: PrimaryScrollController(
+              controller: controller,
+              child: widget.buildTab(index, this),
+            ),
+          ),
+        );
+      }),
     );
   }
 }

@@ -95,11 +95,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /membershipLevels/standard {
+      allow get: if signedIn();
+    }
+
     match /businesses/{businessId} {
       allow read: if resource.data.published == true
         || businessMember(businessId)
         || platformAdmin();
-      allow create, update: if businessManager(businessId) || platformAdmin();
+      allow create: if platformAdmin();
+      allow update: if platformAdmin()
+        || (businessManager(businessId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'category', 'about', 'address', 'imageUrl', 'phone',
+            'contactEmail', 'openingHours', 'rating', 'offer',
+            'galleryImageUrls', 'memberBenefits', 'monthlyPriceInr',
+            'yearlyPriceInr', 'trending', 'mostUsed', 'updatedAt'
+          ]));
       allow delete: if platformAdmin();
 
       match /plans/{planId} {
@@ -199,7 +211,7 @@ service cloud.firestore {
             .hasAny(['lastLoginAt'])
           || request.resource.data.lastLoginAt == request.time
         )
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
       allow delete: if false;
 
       match /redemptions/{redemptionId} {
@@ -302,6 +314,38 @@ service cloud.firestore {
     match /paymentReceipts/{paymentId} {
       allow read: if platformAdmin();
       allow write: if false;
+    }
+
+    function ownsRegistrationReservation(businessId) {
+      return signedIn()
+        && request.auth.token.get('businessId', '') == businessId
+        && get(/databases/$(database)/documents/businessRegistrationIds/$(request.auth.uid))
+          .data.businessId == businessId;
+    }
+
+    match /{collectionId}/{registrationId} {
+      allow get: if collectionId == 'business register'
+        && signedIn()
+        && (request.auth.uid == registrationId || ownsRegistrationReservation(registrationId));
+      allow create, update: if collectionId == 'business register'
+        && ownsRegistrationReservation(registrationId)
+        && request.resource.data.businessId == registrationId
+        && !('userId' in request.resource.data)
+        && (resource == null
+          ? request.resource.data.keys().hasOnly(['businessName', 'mobile', 'username', 'email', 'businessId'])
+          : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['businessName', 'mobile', 'username', 'email', 'businessId']))
+        && request.resource.data.businessName is string
+        && request.resource.data.businessName.size() > 0
+        && request.resource.data.businessName.size() <= 120
+        && request.resource.data.mobile is string
+        && request.resource.data.mobile.matches('^[+]91[6-9][0-9]{9}$')
+        && (!('username' in request.resource.data)
+          || (request.resource.data.username is string
+            && request.resource.data.username.size() > 0
+            && request.resource.data.username.size() <= 256))
+        && (!('email' in request.resource.data)
+          || (request.resource.data.email is string
+            && request.resource.data.email == request.auth.token.get('email', '')));
     }
 
     match /businessUsers/{businessUserId} {

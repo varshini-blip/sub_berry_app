@@ -390,6 +390,15 @@ void main() {
         home: CartScreen(
           planRecordsStreamBuilder: (_) =>
               Stream.value(_availablePlans(['monthly'])),
+          customerId: 'customer-42',
+          customerSubscriptionsStreamBuilder: (_) => Stream.value([]),
+          watchLoyaltyMember: ({required businessId, required customerId}) =>
+              Stream.value(
+                FirestoreDocument(
+                  id: customerId,
+                  data: const {'currentTier': 'Gold', 'spendPaise': 580000},
+                ),
+              ),
         ),
       ),
     );
@@ -397,10 +406,13 @@ void main() {
 
     expect(find.text('The Regular'), findsOneWidget);
     expect(find.text('Oro Coffee House'), findsOneWidget);
+    expect(find.text('Your Purchase Journey'), findsOneWidget);
+    expect(find.text('Gold Tier'), findsOneWidget);
+    expect(find.text('\u20b95800'), findsOneWidget);
     expect(find.text('1 month · ₹299'), findsOneWidget);
     expect(find.text('Monthly'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Order Summary'), 160);
-    expect(find.text('Cart Total'), findsOneWidget);
+    expect(find.text('Total to Unlock'), findsOneWidget);
     expect(find.text('₹299'), findsNWidgets(2));
     expect(
       tester
@@ -429,6 +441,8 @@ void main() {
     expect(find.byType(CartScreen), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('The Regular'), 160);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('The Regular'));
     await tester.tap(find.text('The Regular'));
     await tester.pumpAndSettle();
     expect(find.text('SUBSCRIPTION'), findsOneWidget);
@@ -436,7 +450,13 @@ void main() {
 
     await tester.tap(find.byTooltip('Back to business'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Remove cart item The Regular'));
+    final cartScroll = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    cartScroll.jumpTo(cartScroll.minScrollExtent);
+    await tester.pumpAndSettle();
+    final remove = find.byTooltip('Remove cart item The Regular');
+    await tester.tap(remove);
     await tester.pumpAndSettle();
     expect(find.text('Your Cart is empty'), findsOneWidget);
     expect(
@@ -491,10 +511,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('Order Summary'), 160);
-    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text('2 passes'), findsOneWidget);
     expect(find.text('Demo subtotal'), findsOneWidget);
     expect(find.text('Demo Mode'), findsOneWidget);
-    expect(find.text('Cart Total'), findsOneWidget);
+    expect(find.text('Total to Unlock'), findsOneWidget);
     expect(find.text('Payable Now'), findsOneWidget);
     expect(
       find.text(
@@ -574,7 +594,7 @@ void main() {
     expect(cart.add(realItem), CustomerCartAddResult.added);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Order Summary'), 160);
-    expect(find.text('3 items'), findsOneWidget);
+    expect(find.text('3 passes'), findsOneWidget);
     expect(find.text('Membership subtotal'), findsOneWidget);
     expect(find.text('₹1297'), findsOneWidget);
     expect(
@@ -607,7 +627,7 @@ void main() {
     cart.remove(realItem);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Order Summary'), 160);
-    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text('2 passes'), findsOneWidget);
     expect(find.text('₹798'), findsNWidgets(2));
     expect(find.text('₹0'), findsOneWidget);
     expect(
@@ -626,7 +646,7 @@ void main() {
     );
   });
 
-  testWidgets('Continue Shopping returns home and keeps Cart items', (
+  testWidgets('discover More Perks returns home and keeps Cart items', (
     tester,
   ) async {
     final item = CustomerCartItem(
@@ -658,7 +678,7 @@ void main() {
     );
     await tester.tap(find.text('Home experience'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue Shopping'));
+    await tester.tap(find.text('discover More Perks'));
     await tester.pumpAndSettle();
 
     expect(find.text('Home experience'), findsOneWidget);
@@ -910,6 +930,23 @@ void main() {
     expect(cart.items.last.planId, 'yearly');
     expect(cart.items.last.billingPeriod, 'Yearly');
 
+    Business? discountsBusiness;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CartScreen(
+          business: business,
+          onOpenBusinessDiscounts: (business) => discountsBusiness = business,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Oro Coffee House Berry Bag'), findsOneWidget);
+    expect(find.text('1 pass'), findsOneWidget);
+    expect(find.text('Another Local Cafe'), findsNothing);
+    await tester.tap(find.text('My Discounts'));
+    expect(discountsBusiness?.id, business.id);
+    expect(cart.items, hasLength(2));
+
     await tester.pumpWidget(
       MaterialApp(
         home: CartScreen(
@@ -921,8 +958,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('My Cart'), findsOneWidget);
-    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text('My Berry bag'), findsOneWidget);
+    expect(find.text('2 passes'), findsOneWidget);
     expect(find.text('Annual Local Plan'), findsOneWidget);
     expect(find.text('Monthly Local Plan'), findsOneWidget);
     expect(find.text('Oro Coffee House'), findsOneWidget);
@@ -934,7 +971,7 @@ void main() {
     expect(cart.items.first.imageUrl, 'https://example.com/oro-logo.png');
     expect(find.text('A complimentary coffee'), findsNWidgets(2));
     await tester.scrollUntilVisible(find.text('Order Summary'), 160);
-    expect(find.text('Cart Total'), findsOneWidget);
+    expect(find.text('Total to Unlock'), findsOneWidget);
     expect(find.text('₹2989'), findsOneWidget);
     expect(
       tester
@@ -962,6 +999,8 @@ void main() {
     expect(find.byType(CartScreen), findsOneWidget);
     expect(cart.items, hasLength(2));
     await tester.scrollUntilVisible(find.text('Annual Local Plan'), 160);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Annual Local Plan'));
     expect(
       cart.add(
         CustomerCartItem(

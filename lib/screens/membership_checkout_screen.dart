@@ -217,7 +217,7 @@ class _MembershipCheckoutScreenState extends State<MembershipCheckoutScreen> {
                         Text(
                           '₹$total',
                           style: const TextStyle(
-                            color: SubberryColors.aubergine,
+                            color: SubberryColors.ink,
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
@@ -247,7 +247,7 @@ class _CheckoutHeader extends StatelessWidget {
           onPressed: () => Navigator.of(context).maybePop(),
           icon: const Icon(Icons.arrow_back_rounded),
           style: IconButton.styleFrom(
-            foregroundColor: SubberryColors.aubergine,
+            foregroundColor: SubberryColors.ink,
             backgroundColor: SubberryColors.paper,
           ),
         ),
@@ -298,7 +298,7 @@ class _CheckoutMembershipCard extends StatelessWidget {
         border: Border.all(color: SubberryColors.line),
         boxShadow: [
           BoxShadow(
-            color: SubberryColors.aubergine.withValues(alpha: .04),
+            color: SubberryColors.ink.withValues(alpha: .04),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -353,7 +353,7 @@ class _CheckoutMembershipCard extends StatelessWidget {
           Text(
             item.planName ?? 'Membership',
             style: const TextStyle(
-              color: SubberryColors.aubergine,
+              color: SubberryColors.ink,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -408,8 +408,8 @@ class _CheckoutMembershipCard extends StatelessWidget {
               key: ValueKey('checkout-pay-${item.businessId}'),
               onPressed: onPay,
               style: FilledButton.styleFrom(
-                backgroundColor: SubberryColors.berry,
-                foregroundColor: Colors.white,
+                backgroundColor: SubberryColors.accent,
+                foregroundColor: SubberryColors.ink,
                 padding: const EdgeInsets.symmetric(vertical: 13),
               ),
               child: Text('Pay ₹${item.priceInr ?? 0}'),
@@ -429,7 +429,7 @@ class _DemoModeBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: SubberryColors.lavender,
+      color: SubberryColors.selection,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Padding(
@@ -440,7 +440,7 @@ class _DemoModeBadge extends StatelessWidget {
       child: Text(
         'Demo Mode',
         style: TextStyle(
-          color: SubberryColors.aubergine,
+          color: SubberryColors.ink,
           fontSize: compact ? 10 : 12,
           fontWeight: FontWeight.w700,
         ),
@@ -464,7 +464,7 @@ class _CheckoutEmptyState extends StatelessWidget {
           const Icon(
             Icons.receipt_long_outlined,
             size: 44,
-            color: SubberryColors.berry,
+            color: SubberryColors.action,
           ),
           const SizedBox(height: 12),
           Text(
@@ -515,7 +515,7 @@ Future<void> _showDemoPaymentPreview(
             Text(
               item.planName ?? 'Membership',
               style: const TextStyle(
-                color: SubberryColors.aubergine,
+                color: SubberryColors.ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -557,7 +557,7 @@ Business _fallbackBusiness(CustomerCartItem item) => Business(
   rating: '',
   offer: '',
   imageUrl: item.imageUrl,
-  tint: SubberryColors.lavender,
+  tint: SubberryColors.selection,
   icon: Icons.storefront_rounded,
   address: '',
   monthlyPrice: 0,

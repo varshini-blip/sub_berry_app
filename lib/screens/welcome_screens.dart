@@ -51,15 +51,7 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF3C2147),
-              SubberryColors.aubergine,
-              Color(0xFF24142D),
-            ],
-          ),
+          color: SubberryColors.canvas,
         ),
         child: Center(
           child: FadeTransition(
@@ -69,14 +61,12 @@ class _SplashScreenState extends State<SplashScreen>
               child: const Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  BerryMark(size: 66, light: true),
-                  SizedBox(height: 17),
-                  BrandLockup(light: true),
+                  BerryMark(size: 66),
                   SizedBox(height: 12),
                   Text(
                     'GOOD THINGS GROW TOGETHER',
                     style: TextStyle(
-                      color: SubberryColors.lilac,
+                      color: SubberryColors.action,
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 2,
@@ -116,7 +106,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'Find the places\nthat feel like yours.',
       description: 'A little coffee spot. A dinner worth lingering over. Meet your new local favourites.',
       icon: Icons.near_me_rounded,
-      colors: [Color(0xFFEADDEA), Color(0xFFD8C3E2)],
+      colors: [SubberryColors.paper, SubberryColors.surface],
       label: 'GOOD THINGS, CLOSE BY',
     ),
     _OnboardingContent(
@@ -124,7 +114,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'Loyalty that feels\na little more lovely.',
       description: 'Collect points and thoughtful perks from the independent businesses you already adore.',
       icon: Icons.favorite_rounded,
-      colors: [Color(0xFFF0DFE2), Color(0xFFE6C0CF)],
+      colors: [SubberryColors.paper, SubberryColors.surface],
       label: 'A LITTLE EXTRA, EVERY TIME',
     ),
     _OnboardingContent(
@@ -132,7 +122,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'More reasons to\nmake it a regular thing.',
       description: 'Discover handpicked offers, unlock new tiers and keep all your memberships in one place.',
       icon: Icons.auto_awesome_rounded,
-      colors: [Color(0xFFDEE9E0), Color(0xFFBBD5C6)],
+      colors: [SubberryColors.paper, SubberryColors.surface],
       label: 'YOUR GOOD-THING ERA',
     ),
   ];
@@ -164,7 +154,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
               child: Row(
                 children: [
-                  const BrandLockup(compact: true),
+                  const BerryMark(size: 28),
                   const Spacer(),
                   TextButton(
                     onPressed: widget.onSignIn,
@@ -197,8 +187,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         height: 6,
                         decoration: BoxDecoration(
                           color: _page == index
-                              ? SubberryColors.berry
-                              : SubberryColors.lilac,
+                              ? SubberryColors.action
+                              : SubberryColors.selectionBorder,
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
@@ -211,8 +201,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: FilledButton(
                       onPressed: _continue,
                       style: FilledButton.styleFrom(
-                        backgroundColor: SubberryColors.aubergine,
-                        foregroundColor: Colors.white,
+                        backgroundColor: SubberryColors.accent,
+                        foregroundColor: SubberryColors.ink,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(17),
                         ),
@@ -318,7 +308,7 @@ class _OnboardingPage extends StatelessWidget {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: SubberryColors.aubergine.withValues(
+                                color: SubberryColors.ink.withValues(
                                   alpha: .09,
                                 ),
                                 blurRadius: 30,
@@ -329,7 +319,7 @@ class _OnboardingPage extends StatelessWidget {
                           child: Icon(
                             content.icon,
                             size: 78,
-                            color: SubberryColors.aubergine,
+                            color: SubberryColors.ink,
                           ),
                         ),
                         Positioned(
@@ -349,7 +339,7 @@ class _OnboardingPage extends StatelessWidget {
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.15,
-                                color: SubberryColors.aubergine,
+                                color: SubberryColors.ink,
                               ),
                             ),
                           ),
@@ -366,7 +356,7 @@ class _OnboardingPage extends StatelessWidget {
             content.eyebrow,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: SubberryColors.berry,
+              color: SubberryColors.action,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.4,
@@ -415,6 +405,8 @@ class AuthScreen extends StatefulWidget {
     this.onGoogleAuthenticated,
     this.heading,
     this.subtitle,
+    this.business = false,
+    this.onBusinessRegistrationDetails,
     this.showGuestOption = true,
     this.registrationLabel = 'Create an account',
   });
@@ -429,6 +421,9 @@ class AuthScreen extends StatefulWidget {
   final VoidCallback? onGoogleAuthenticated;
   final String? heading;
   final String? subtitle;
+  final bool business;
+  final ValueChanged<({String name, String mobile})?>?
+  onBusinessRegistrationDetails;
   final bool showGuestOption;
   final String registrationLabel;
 
@@ -445,11 +440,15 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _nameController = TextEditingController();
+  final _mobileController = TextEditingController();
+  final _businessNameController = TextEditingController();
   bool _isRegistering = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _loadingProvider;
   String? _errorMessage;
+
+  bool get _isBusinessRegistration => widget.business && _isRegistering;
 
   @override
   void initState() {
@@ -502,6 +501,8 @@ class _AuthScreenState extends State<AuthScreen> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _nameController.dispose();
+    _mobileController.dispose();
+    _businessNameController.dispose();
     super.dispose();
   }
 
@@ -509,11 +510,26 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     await _runAuth('email', () async {
       if (_isRegistering) {
-        await widget.authService.createAccount(
-          name: _nameController.text,
-          email: _emailController.text,
-          password: _passwordController.text,
-        );
+        final onDetails = _isBusinessRegistration
+            ? widget.onBusinessRegistrationDetails
+            : null;
+        if (onDetails != null) {
+          final digits = _mobileController.text.replaceAll(RegExp(r'\D'), '');
+          onDetails((
+            name: _businessNameController.text.trim(),
+            mobile: '+91${digits.substring(digits.length - 10)}',
+          ));
+        }
+        try {
+          await widget.authService.createAccount(
+            name: _nameController.text,
+            email: _emailController.text,
+            password: _passwordController.text,
+          );
+        } catch (_) {
+          onDetails?.call(null);
+          rethrow;
+        }
       } else {
         await widget.authService.signInWithEmail(
           email: _emailController.text,
@@ -645,6 +661,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.business) return _businessPage(context);
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -659,11 +676,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     icon: const Icon(Icons.arrow_back_rounded),
                     style: IconButton.styleFrom(
                       backgroundColor: SubberryColors.paper,
-                      foregroundColor: SubberryColors.aubergine,
+                      foregroundColor: SubberryColors.ink,
                     ),
                   ),
-                  const Spacer(),
-                  const BrandLockup(compact: true),
                 ],
               ),
               const SizedBox(height: 37),
@@ -671,7 +686,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 width: 58,
                 height: 58,
                 decoration: BoxDecoration(
-                  color: SubberryColors.lavender,
+                  color: SubberryColors.selection,
                   borderRadius: BorderRadius.circular(19),
                 ),
                 child: const Center(child: BerryMark(size: 34)),
@@ -693,250 +708,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ?.copyWith(fontSize: 14),
               ),
               const SizedBox(height: 28),
-              Form(
-                key: _formKey,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_isRegistering) ...[
-                        _fieldLabel('Your name'),
-                        TextFormField(
-                          enabled: !_isLoading,
-                          controller: _nameController,
-                          autofillHints: const [AutofillHints.name],
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            hintText: 'How should we call you?',
-                          ),
-                          validator: (value) =>
-                              (value == null || value.trim().isEmpty)
-                              ? 'Please enter your name'
-                              : null,
-                        ),
-                        const SizedBox(height: 17),
-                      ],
-                      _fieldLabel('Email address'),
-                      TextFormField(
-                        enabled: !_isLoading,
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [
-                          AutofillHints.username,
-                          AutofillHints.email,
-                        ],
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          hintText: 'you@example.com',
-                          prefixIcon: Icon(
-                            Icons.mail_outline_rounded,
-                            size: 20,
-                          ),
-                        ),
-                        validator: (value) {
-                          if (!_isValidEmail(value ?? '')) {
-                            return 'Enter a valid email address';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 17),
-                      _fieldLabel('Password'),
-                      TextFormField(
-                        enabled: !_isLoading,
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        autofillHints: const [AutofillHints.password],
-                        textInputAction: _isRegistering
-                            ? TextInputAction.next
-                            : TextInputAction.done,
-                        onFieldSubmitted: _isRegistering
-                            ? null
-                            : (_) => _submit(),
-                        decoration: InputDecoration(
-                          hintText: 'At least 8 characters',
-                          prefixIcon: const Icon(
-                            Icons.lock_outline_rounded,
-                            size: 20,
-                          ),
-                          suffixIcon: IconButton(
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Enter your password';
-                          }
-                          if (_isRegistering && value.length < 8) {
-                            return 'Use at least 8 characters';
-                          }
-                          return null;
-                        },
-                      ),
-                      if (_isRegistering) ...[
-                        const SizedBox(height: 17),
-                        _fieldLabel('Confirm password'),
-                        TextFormField(
-                          enabled: !_isLoading,
-                          controller: _confirmPasswordController,
-                          obscureText: _obscurePassword,
-                          autofillHints: const [AutofillHints.newPassword],
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: const InputDecoration(
-                            hintText: 'Re-enter your password',
-                            prefixIcon: Icon(
-                              Icons.lock_outline_rounded,
-                              size: 20,
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Confirm your password';
-                            }
-                            if (value != _passwordController.text) {
-                              return 'Passwords do not match';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              if (!_isRegistering)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _isLoading ? null : _requestPasswordReset,
-                    child: const Text('Forgot password?'),
-                  ),
-                )
-              else
-                const Padding(
-                  padding: EdgeInsets.only(top: 14),
-                  child: Text(
-                    'By continuing, you agree to our Terms of Service and Privacy Policy.',
-                    style: TextStyle(
-                      color: SubberryColors.muted,
-                      fontSize: 11,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF0F1),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.info_outline_rounded,
-                        size: 16,
-                        color: Color(0xFF9A4450),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _errorMessage!,
-                          style: const TextStyle(
-                            color: Color(0xFF813A45),
-                            fontSize: 11,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: FilledButton(
-                  onPressed: _isLoading ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: SubberryColors.aubergine,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(17),
-                    ),
-                  ),
-                  child: _isLoading && _loadingProvider == 'email'
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(_isRegistering ? 'Create account' : 'Sign in'),
-                ),
-              ),
-              const SizedBox(height: 19),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Divider(height: 1, color: SubberryColors.line),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'OR CONTINUE WITH',
-                      style: TextStyle(
-                        color: SubberryColors.muted.withValues(alpha: .9),
-                        fontSize: 8,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.15,
-                      ),
-                    ),
-                  ),
-                  const Expanded(
-                    child: Divider(height: 1, color: SubberryColors.line),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 13),
-              _SocialAuthButton(
-                label: 'Continue with Google',
-                onPressed: _isLoading ? null : _signInWithGoogle,
-                isLoading: _loadingProvider == 'google',
-                logo: Image.asset(
-                  'assets/brand/google_g.png',
-                  width: 19,
-                  height: 19,
-                ),
-              ),
-              const SizedBox(height: 9),
-              _SocialAuthButton(
-                label: 'Continue with Apple',
-                onPressed: _isLoading ? null : _signInWithApple,
-                isLoading: _loadingProvider == 'apple',
-                logo: const Icon(
-                  Icons.apple,
-                  color: SubberryColors.aubergine,
-                  size: 19,
-                ),
-              ),
+              _authForm(context),
               const SizedBox(height: 12),
               Center(
                 child: Wrap(
@@ -985,6 +757,402 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  Widget _businessPage(BuildContext context) {
+    final theme = Theme.of(context);
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(10));
+    return Scaffold(
+      backgroundColor: SubberryColors.paper,
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          onPressed: widget.onBack,
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    _isRegistering
+                        ? 'Create your business account'
+                        : 'Business sign in',
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _businessModeButton(
+                        'Register Business',
+                        registering: true,
+                      ),
+                      const SizedBox(width: 8),
+                      _businessModeButton('Business Login', registering: false),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Theme(
+                    data: theme.copyWith(
+                      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                        filled: false,
+                        enabledBorder: border.copyWith(
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        focusedBorder: border.copyWith(
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: _authForm(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _businessModeButton(String label, {required bool registering}) {
+    final selected = _isRegistering == registering;
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        child: TextButton(
+          onPressed: _isLoading
+              ? null
+              : () {
+                  if (selected) return;
+                  setState(() {
+                    _isRegistering = registering;
+                    _errorMessage = null;
+                  });
+                },
+          style: TextButton.styleFrom(
+            backgroundColor: selected
+                ? SubberryColors.action.withValues(alpha: 0.08)
+                : Colors.transparent,
+            foregroundColor: selected
+                ? SubberryColors.action
+                : SubberryColors.ink,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+            minimumSize: const Size(0, 48),
+            textStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: Text(label, textAlign: TextAlign.center),
+        ),
+      ),
+    );
+  }
+
+  Widget _authForm(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Form(
+        key: _formKey,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_isRegistering) ...[
+                _fieldLabel(_isBusinessRegistration ? 'Username' : 'Your name'),
+                TextFormField(
+                  enabled: !_isLoading,
+                  controller: _nameController,
+                  autofillHints: const [AutofillHints.name],
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    hintText: _isBusinessRegistration
+                        ? 'Enter username'
+                        : 'How should we call you?',
+                  ),
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? (_isBusinessRegistration
+                            ? 'Enter a username'
+                            : 'Please enter your name')
+                      : null,
+                ),
+                const SizedBox(height: 17),
+              ],
+              if (_isBusinessRegistration) ...[
+                _fieldLabel('Business name'),
+                TextFormField(
+                  enabled: !_isLoading,
+                  controller: _businessNameController,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    hintText: 'Enter business name',
+                    prefixIcon: Icon(Icons.storefront_outlined, size: 20),
+                  ),
+                  validator: (value) {
+                    final name = value?.trim() ?? '';
+                    if (name.isEmpty) return 'Enter a business name';
+                    return name.length > 120
+                        ? 'Use 120 characters or fewer'
+                        : null;
+                  },
+                ),
+                const SizedBox(height: 17),
+              ],
+              _fieldLabel(_isBusinessRegistration ? 'Email' : 'Email address'),
+              TextFormField(
+                enabled: !_isLoading,
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [
+                  AutofillHints.username,
+                  AutofillHints.email,
+                ],
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  hintText: widget.business
+                      ? 'Enter email address'
+                      : 'you@example.com',
+                  prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20),
+                ),
+                validator: (value) {
+                  if (!_isValidEmail(value ?? '')) {
+                    return 'Enter a valid email address';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 17),
+              if (_isBusinessRegistration) ...[
+                _fieldLabel('Mobile number'),
+                TextFormField(
+                  enabled: !_isLoading,
+                  controller: _mobileController,
+                  keyboardType: TextInputType.phone,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    hintText: 'Enter mobile number',
+                    prefixIcon: Icon(Icons.phone_outlined, size: 20),
+                  ),
+                  validator: (value) {
+                    final mobile =
+                        value?.replaceAll(RegExp(r'[\s()-]'), '') ?? '';
+                    return RegExp(r'^(?:\+?91)?[6-9][0-9]{9}$').hasMatch(mobile)
+                        ? null
+                        : 'Enter a valid Indian mobile number';
+                  },
+                ),
+                const SizedBox(height: 17),
+              ],
+              _fieldLabel('Password'),
+              TextFormField(
+                enabled: !_isLoading,
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: _isRegistering && !_isBusinessRegistration
+                    ? TextInputAction.next
+                    : TextInputAction.done,
+                onFieldSubmitted: _isRegistering && !_isBusinessRegistration
+                    ? null
+                    : (_) => _submit(),
+                decoration: InputDecoration(
+                  hintText: 'At least 8 characters',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Enter your password';
+                  }
+                  if (_isRegistering && value.length < 8) {
+                    return 'Use at least 8 characters';
+                  }
+                  return null;
+                },
+              ),
+              if (_isRegistering && !_isBusinessRegistration) ...[
+                const SizedBox(height: 17),
+                _fieldLabel('Confirm password'),
+                TextFormField(
+                  enabled: !_isLoading,
+                  controller: _confirmPasswordController,
+                  obscureText: _obscurePassword,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _submit(),
+                  decoration: const InputDecoration(
+                    hintText: 'Re-enter your password',
+                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Confirm your password';
+                    }
+                    if (value != _passwordController.text) {
+                      return 'Passwords do not match';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      if (!_isRegistering)
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _isLoading ? null : _requestPasswordReset,
+            child: const Text('Forgot password?'),
+          ),
+        )
+      else
+        const Padding(
+          padding: EdgeInsets.only(top: 14),
+          child: Text(
+            'By continuing, you agree to our Terms of Service and Privacy Policy.',
+            style: TextStyle(
+              color: SubberryColors.muted,
+              fontSize: 11,
+              height: 1.5,
+            ),
+          ),
+        ),
+      if (_errorMessage != null) ...[
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: SubberryColors.surface,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: SubberryColors.ink,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: SubberryColors.ink,
+                    fontSize: 11,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 14),
+      SizedBox(
+        width: double.infinity,
+        height: widget.business ? 40 : 54,
+        child: FilledButton(
+          onPressed: _isLoading ? null : _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: SubberryColors.accent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(widget.business ? 11 : 17),
+            ),
+          ),
+          child: _isLoading && _loadingProvider == 'email'
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: SubberryColors.ink,
+                  ),
+                )
+              : Text(
+                  _isBusinessRegistration
+                      ? 'Register'
+                      : _isRegistering
+                      ? 'Create account'
+                      : 'Sign in',
+                ),
+        ),
+      ),
+      if (!_isBusinessRegistration) ...[
+        const SizedBox(height: 19),
+        Row(
+          children: [
+            const Expanded(
+              child: Divider(height: 1, color: SubberryColors.line),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                'OR CONTINUE WITH',
+                style: TextStyle(
+                  color: SubberryColors.muted.withValues(alpha: .9),
+                  fontSize: 8,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.15,
+                ),
+              ),
+            ),
+            const Expanded(
+              child: Divider(height: 1, color: SubberryColors.line),
+            ),
+          ],
+        ),
+        const SizedBox(height: 13),
+        _SocialAuthButton(
+          label: 'Continue with Google',
+          height: widget.business ? 38 : 49,
+          onPressed: _isLoading ? null : _signInWithGoogle,
+          isLoading: _loadingProvider == 'google',
+          logo: Image.asset('assets/brand/google_g.png', width: 19, height: 19),
+        ),
+        const SizedBox(height: 9),
+        _SocialAuthButton(
+          label: 'Continue with Apple',
+          height: widget.business ? 38 : 49,
+          onPressed: _isLoading ? null : _signInWithApple,
+          isLoading: _loadingProvider == 'apple',
+          logo: const Icon(
+            Icons.apple,
+            color: SubberryColors.ink,
+            size: 19,
+          ),
+        ),
+      ],
+    ],
+  );
+
   Widget _fieldLabel(String text) => Padding(
     padding: const EdgeInsets.only(bottom: 7),
     child: Text(
@@ -1011,18 +1179,20 @@ class _SocialAuthButton extends StatelessWidget {
     required this.onPressed,
     required this.isLoading,
     required this.logo,
+    required this.height,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
   final Widget logo;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 49,
+      height: height,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
@@ -1043,12 +1213,14 @@ class _SocialAuthButton extends StatelessWidget {
               child: isLoading
                   ? const CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                     )
                   : Center(child: logo),
             ),
             const SizedBox(width: 10),
-            Text(label),
+            Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+            ),
           ],
         ),
       ),

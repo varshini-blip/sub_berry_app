@@ -38,7 +38,7 @@ class MembershipsScreen extends StatelessWidget {
           Text(
             'YOUR GOOD THINGS',
             style: TextStyle(
-              color: SubberryColors.berry,
+              color: SubberryColors.action,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.5,
@@ -55,8 +55,6 @@ class MembershipsScreen extends StatelessWidget {
             'All your lovely local perks, in one place.',
             style: TextStyle(color: SubberryColors.muted, fontSize: 13),
           ),
-          const SizedBox(height: 22),
-          const MembershipCard(),
           const SizedBox(height: 22),
           const SectionHeading(
             title: 'Your inner circle',
@@ -79,52 +77,6 @@ class MembershipsScreen extends StatelessWidget {
                   onTap: () => onBusinessTap(business),
                 ),
               ),
-          const SizedBox(height: 19),
-          _TierNotice(),
-        ],
-      ),
-    );
-  }
-}
-
-class _TierNotice extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0E8F2),
-        borderRadius: BorderRadius.circular(19),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.auto_awesome_rounded,
-            color: SubberryColors.berry,
-            size: 19,
-          ),
-          SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'The next tier is closer than you think',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Keep showing up at the places you love. Violet is only 760 points away.',
-                  style: TextStyle(
-                    color: SubberryColors.muted,
-                    fontSize: 11,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -193,200 +145,193 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimmedName = userName?.trim();
     final profileName = trimmedName?.isNotEmpty == true ? trimmedName : null;
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
-        children: [
-          Text(
-            'YOUR SUBBERRY',
-            style: TextStyle(
-              color: SubberryColors.berry,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.5,
+    return CustomerTabBackground(
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 78),
+          children: [
+            Text(
+              'Your profile',
+              style: Theme.of(context).textTheme.headlineLarge
+                  ?.copyWith(fontSize: 30),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Your profile',
-            style: Theme.of(context).textTheme.headlineLarge
-                ?.copyWith(fontSize: 30),
-          ),
-          const SizedBox(height: 21),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: SubberryColors.paper,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: SubberryColors.line),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: SubberryColors.lavender,
-                    borderRadius: BorderRadius.circular(20),
+            const SizedBox(height: 21),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: SubberryColors.paper,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: SubberryColors.line),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: SubberryColors.selection,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    alignment: Alignment.center,
+                    child: profileName != null
+                        ? Text(
+                            profileName[0].toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 23,
+                              color: SubberryColors.action,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.person_outline_rounded,
+                            color: SubberryColors.action,
+                            size: 25,
+                          ),
                   ),
-                  alignment: Alignment.center,
-                  child: profileName != null
-                      ? Text(
-                          profileName[0].toUpperCase(),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          profileName ??
+                              (isGuest ? 'Guest account' : 'Subberry member'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 23,
-                            color: SubberryColors.berry,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
-                        )
-                      : const Icon(
-                          Icons.person_outline_rounded,
-                          color: SubberryColors.berry,
-                          size: 25,
                         ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        profileName ??
-                            (isGuest ? 'Guest account' : 'Subberry member'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                        const SizedBox(height: 3),
+                        Text(
+                          email ?? _accountType,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: SubberryColors.muted,
+                            fontSize: 11,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        email ?? _accountType,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: SubberryColors.muted,
-                          fontSize: 11,
+                        const SizedBox(height: 3),
+                        Text(
+                          _accountType,
+                          style: const TextStyle(
+                            color: SubberryColors.action,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _accountType,
-                        style: const TextStyle(
-                          color: SubberryColors.berry,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Edit profile',
-                  onPressed: onEditProfile,
-                  icon: const Icon(
-                    Icons.edit_outlined,
-                    size: 19,
-                    color: SubberryColors.berry,
+                  IconButton(
+                    tooltip: 'Edit profile',
+                    onPressed: onEditProfile,
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      size: 19,
+                      color: SubberryColors.action,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 23),
-          if (onSwitchToBusiness != null) ...[
+            const SizedBox(height: 23),
+            if (onSwitchToBusiness != null) ...[
+              _ProfileAction(
+                icon: Icons.storefront_outlined,
+                title: 'Business Mode',
+                subtitle: 'Open your authorised business workspace',
+                onTap: onSwitchToBusiness!,
+              ),
+              const SizedBox(height: 12),
+            ],
+            const SectionHeading(title: 'Your account'),
             _ProfileAction(
-              icon: Icons.storefront_outlined,
-              title: 'Business Mode',
-              subtitle: 'Open your authorised business workspace',
-              onTap: onSwitchToBusiness!,
+              icon: Icons.card_membership_outlined,
+              title: 'My subscriptions',
+              subtitle: 'Manage your Subberry memberships',
+              onTap: () => onNavigate(ProfileDestination.subscriptions),
+            ),
+            _ProfileAction(
+              icon: Icons.autorenew_rounded,
+              title: 'Active subscriptions',
+              subtitle: 'View current plans and upcoming renewals',
+              onTap: () => onNavigate(ProfileDestination.activeSubscriptions),
+            ),
+            _ProfileAction(
+              icon: Icons.receipt_long_rounded,
+              title: 'Transaction history',
+              subtitle: 'Review your account activity',
+              onTap: () => onNavigate(ProfileDestination.transactions),
+            ),
+            _ProfileAction(
+              icon: Icons.workspace_premium_outlined,
+              title: 'My membership',
+              subtitle: 'Tier, points and member benefits',
+              onTap: () => onNavigate(ProfileDestination.membership),
+            ),
+            _ProfileAction(
+              icon: Icons.local_offer_outlined,
+              title: 'My discounts',
+              subtitle: 'Offers available for your membership tier',
+              onTap: () => onNavigate(ProfileDestination.discounts),
+            ),
+            _ProfileAction(
+              icon: Icons.notifications_none_rounded,
+              title: 'Notifications',
+              subtitle: 'View updates and offers',
+              onTap: () => onNavigate(ProfileDestination.notifications),
+            ),
+            _ProfileAction(
+              icon: Icons.location_on_outlined,
+              title: 'Your neighbourhood',
+              subtitle: subberryDefaultLocation,
+              onTap: () => onNavigate(ProfileDestination.neighbourhood),
+            ),
+            _ProfileAction(
+              icon: Icons.settings_outlined,
+              title: 'Settings',
+              subtitle: 'Account and app preferences',
+              onTap: () => onNavigate(ProfileDestination.settings),
+            ),
+            _ProfileAction(
+              icon: Icons.help_outline_rounded,
+              title: 'Help & support',
+              subtitle: 'Get help with your account',
+              onTap: () => onNavigate(ProfileDestination.help),
+            ),
+            _ProfileAction(
+              icon: Icons.privacy_tip_outlined,
+              title: 'Privacy policy',
+              subtitle: 'How account information is handled',
+              onTap: () => onNavigate(ProfileDestination.privacy),
+            ),
+            _ProfileAction(
+              icon: Icons.description_outlined,
+              title: 'Terms and conditions',
+              subtitle: 'Review the terms for using Subberry',
+              onTap: () => onNavigate(ProfileDestination.terms),
             ),
             const SizedBox(height: 12),
-          ],
-          const SectionHeading(title: 'Your account'),
-          _ProfileAction(
-            icon: Icons.card_membership_outlined,
-            title: 'My subscriptions',
-            subtitle: 'Manage your Subberry memberships',
-            onTap: () => onNavigate(ProfileDestination.subscriptions),
-          ),
-          _ProfileAction(
-            icon: Icons.autorenew_rounded,
-            title: 'Active subscriptions',
-            subtitle: 'View current plans and upcoming renewals',
-            onTap: () => onNavigate(ProfileDestination.activeSubscriptions),
-          ),
-          _ProfileAction(
-            icon: Icons.receipt_long_rounded,
-            title: 'Transaction history',
-            subtitle: 'Review your account activity',
-            onTap: () => onNavigate(ProfileDestination.transactions),
-          ),
-          _ProfileAction(
-            icon: Icons.workspace_premium_outlined,
-            title: 'My membership',
-            subtitle: 'Tier, points and member benefits',
-            onTap: () => onNavigate(ProfileDestination.membership),
-          ),
-          _ProfileAction(
-            icon: Icons.local_offer_outlined,
-            title: 'My discounts',
-            subtitle: 'Offers available for your membership tier',
-            onTap: () => onNavigate(ProfileDestination.discounts),
-          ),
-          _ProfileAction(
-            icon: Icons.notifications_none_rounded,
-            title: 'Notifications',
-            subtitle: 'View updates and offers',
-            onTap: () => onNavigate(ProfileDestination.notifications),
-          ),
-          _ProfileAction(
-            icon: Icons.location_on_outlined,
-            title: 'Your neighbourhood',
-            subtitle: subberryDefaultLocation,
-            onTap: () => onNavigate(ProfileDestination.neighbourhood),
-          ),
-          _ProfileAction(
-            icon: Icons.settings_outlined,
-            title: 'Settings',
-            subtitle: 'Account and app preferences',
-            onTap: () => onNavigate(ProfileDestination.settings),
-          ),
-          _ProfileAction(
-            icon: Icons.help_outline_rounded,
-            title: 'Help & support',
-            subtitle: 'Get help with your account',
-            onTap: () => onNavigate(ProfileDestination.help),
-          ),
-          _ProfileAction(
-            icon: Icons.privacy_tip_outlined,
-            title: 'Privacy policy',
-            subtitle: 'How account information is handled',
-            onTap: () => onNavigate(ProfileDestination.privacy),
-          ),
-          _ProfileAction(
-            icon: Icons.description_outlined,
-            title: 'Terms and conditions',
-            subtitle: 'Review the terms for using Subberry',
-            onTap: () => onNavigate(ProfileDestination.terms),
-          ),
-          const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed: () => _confirmSignOut(context),
-            icon: const Icon(Icons.logout_rounded, size: 19),
-            label: Text(isGuest ? 'Leave guest session' : 'Sign out'),
-            style: TextButton.styleFrom(
-              foregroundColor: SubberryColors.berry,
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            TextButton.icon(
+              onPressed: () => _confirmSignOut(context),
+              icon: const Icon(Icons.logout_rounded, size: 19),
+              label: Text(isGuest ? 'Leave guest session' : 'Sign out'),
+              style: TextButton.styleFrom(
+                foregroundColor: SubberryColors.action,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Center(child: BrandLockup(compact: true)),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -548,7 +493,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             Container(
               padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
-                color: SubberryColors.lavender,
+                color: SubberryColors.selection,
                 borderRadius: BorderRadius.circular(15),
               ),
               child: const Text(
@@ -628,7 +573,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 16),
             Text(
               _errorMessage!,
-              style: const TextStyle(color: Color(0xFF813A45), fontSize: 12),
+              style: const TextStyle(color: SubberryColors.ink, fontSize: 12),
             ),
           ],
           const SizedBox(height: 22),
@@ -927,7 +872,7 @@ class _CustomerMobileNumberScreenState
               Text(
                 _profileError!,
                 style: const TextStyle(
-                  color: Color(0xFF813A45),
+                  color: SubberryColors.ink,
                   fontSize: 12,
                   height: 1.4,
                 ),
@@ -1004,7 +949,7 @@ class _CustomerMobileNumberScreenState
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
-                style: const TextStyle(color: Color(0xFF813A45), fontSize: 12),
+                style: const TextStyle(color: SubberryColors.ink, fontSize: 12),
               ),
             ],
             const SizedBox(height: 22),
@@ -1058,7 +1003,7 @@ class _ProfileAction extends StatelessWidget {
             horizontal: 14,
             vertical: 3,
           ),
-          leading: Icon(icon, size: 20, color: SubberryColors.berry),
+          leading: Icon(icon, size: 20, color: SubberryColors.action),
           title: Text(
             title,
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),

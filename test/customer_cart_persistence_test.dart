@@ -325,7 +325,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: Stream.value(const <Business>[]),
             trendingBusinessesStream: Stream.value(const <Business>[]),
           ),
@@ -337,7 +336,7 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: CartScreen()));
     await tester.pumpAndSettle();
-    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text('2 passes'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Order Summary'), 160);
     expect(find.text('₹2989'), findsOneWidget);
 

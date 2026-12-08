@@ -10,33 +10,28 @@ class BusinessProfileScreen extends StatefulWidget {
   const BusinessProfileScreen({
     super.key,
     required this.businessId,
-    required this.canEdit,
+    this.onEditDetails,
+    this.repository,
+    this.onBack,
   });
 
   final String? businessId;
-  final bool canEdit;
+  final ValueChanged<Map<String, dynamic>>? onEditDetails;
+  final FirestoreRepository? repository;
+  final VoidCallback? onBack;
 
   @override
   State<BusinessProfileScreen> createState() => _BusinessProfileScreenState();
 }
 
 class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _category = TextEditingController();
-  final _description = TextEditingController();
-  final _address = TextEditingController();
-  final _imageUrl = TextEditingController();
-  final _phone = TextEditingController();
-  final _email = TextEditingController();
-  final _weekdayHours = TextEditingController();
-  final _saturdayHours = TextEditingController();
-  final _sundayHours = TextEditingController();
-  Map<String, String> _openingHours = const {};
+  Map<String, dynamic> _details = const {};
   StreamSubscription<FirestoreDocument?>? _listener;
   bool _loading = true;
-  bool _saving = false;
   String? _error;
+
+  FirestoreRepository get _repository =>
+      widget.repository ?? FirestoreRepository.instance;
 
   @override
   void initState() {
@@ -47,22 +42,15 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
   @override
   void didUpdateWidget(covariant BusinessProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.businessId != widget.businessId) _watchProfile();
+    if (oldWidget.businessId != widget.businessId ||
+        oldWidget.repository != widget.repository) {
+      _watchProfile();
+    }
   }
 
   @override
   void dispose() {
     unawaited(_listener?.cancel());
-    _name.dispose();
-    _category.dispose();
-    _description.dispose();
-    _address.dispose();
-    _imageUrl.dispose();
-    _phone.dispose();
-    _email.dispose();
-    _weekdayHours.dispose();
-    _saturdayHours.dispose();
-    _sundayHours.dispose();
     super.dispose();
   }
 
@@ -80,38 +68,13 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
       _loading = true;
       _error = null;
     });
-    _listener = FirestoreRepository.instance
+    _listener = _repository
         .watchBusinessRecord(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (document) {
             if (!mounted) return;
-            final data = document?.data ?? const <String, dynamic>{};
-            _name.text = data['name']?.toString() ?? '';
-            _category.text = data['category']?.toString() ?? '';
-            _description.text = data['about']?.toString() ?? '';
-            _address.text = data['address']?.toString() ?? '';
-            _imageUrl.text = data['imageUrl']?.toString() ?? '';
-            _phone.text = data['phone']?.toString() ?? '';
-            _email.text = data['contactEmail']?.toString() ?? '';
-            final hours = data['openingHours'];
-            _openingHours = hours is Map
-                ? {
-                    for (final entry in hours.entries)
-                      if (entry.key is String && entry.value is String)
-                        entry.key as String: entry.value as String,
-                  }
-                : const {};
-            _weekdayHours.text = hours is Map
-                ? hours['Mon – Fri']?.toString() ?? ''
-                : '';
-            _saturdayHours.text = hours is Map
-                ? hours['Saturday']?.toString() ?? ''
-                : '';
-            _sundayHours.text = hours is Map
-                ? hours['Sunday']?.toString() ?? ''
-                : '';
             setState(() {
+              _details = document?.data ?? const {};
               _loading = false;
               _error = document == null
                   ? 'Business profile was not found.'
@@ -125,56 +88,14 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
               _error = 'Business profile could not be loaded.';
             });
           },
+          onDone: () {
+            if (!mounted || !_loading) return;
+            setState(() {
+              _loading = false;
+              _error = 'No business profile data was returned.';
+            });
+          },
         );
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    final id = widget.businessId;
-    if (id == null || !widget.canEdit) return;
-    setState(() => _saving = true);
-    try {
-      await FirestoreRepository.instance.updateBusinessProfile(
-        businessId: id,
-        name: _name.text,
-        category: _category.text,
-        about: _description.text,
-        address: _address.text,
-        imageUrl: _imageUrl.text,
-        phone: _phone.text,
-        contactEmail: _email.text,
-        openingHours: {
-          ..._openingHours,
-          'Mon – Fri': _weekdayHours.text.trim(),
-          'Saturday': _saturdayHours.text.trim(),
-          'Sunday': _sundayHours.text.trim(),
-        },
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Business profile updated.')),
-        );
-      }
-    } on Object catch (error, stackTrace) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stackTrace,
-          library: 'Subberry business profile',
-        ),
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Profile could not be saved. Check your business access and try again.',
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
   }
 
   @override
@@ -203,88 +124,71 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
         ),
       );
     }
+    final hours = _details['openingHours'];
+    final openingHours = hours is Map ? hours : const {};
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const BusinessPageHeader(
-              title: 'Business profile',
-              subtitle: 'Business details and the Hyderabad operating branch',
-              onSwitchToCustomer: _ignoreModeSwitch,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BusinessPageHeader(
+            title: 'Business profile',
+            subtitle: 'Business details and the Hyderabad operating branch',
+            onSwitchToCustomer: _ignoreModeSwitch,
+            onBack: widget.onBack,
+          ),
+          const SizedBox(height: 17),
+          _detail('Business name', _details['name']),
+          _detail('Business category', _details['category']),
+          _detail('Description', _details['about']),
+          _detail('Hyderabad branch address', _details['address']),
+          _detail('Business logo / image URL', _details['imageUrl']),
+          _detail('Contact phone', _details['phone']),
+          _detail('Contact email', _details['contactEmail']),
+          _detail('Hours · Monday to Friday', openingHours['Mon – Fri']),
+          _detail('Hours · Saturday', openingHours['Saturday']),
+          _detail('Hours · Sunday', openingHours['Sunday']),
+          const SizedBox(height: 8),
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.location_city_rounded),
+            title: Text('Operating branch'),
+            subtitle: Text(
+              'Hyderabad only. Additional branches are not enabled.',
             ),
-            const SizedBox(height: 17),
-            _field(_name, 'Business name'),
-            _field(_category, 'Business category'),
-            _field(_description, 'Description', maxLines: 3),
-            _field(_address, 'Hyderabad branch address'),
-            _field(_imageUrl, 'Business logo / image URL'),
-            _field(_phone, 'Contact phone'),
-            _field(_email, 'Contact email'),
-            _field(_weekdayHours, 'Hours · Monday to Friday'),
-            _field(_saturdayHours, 'Hours · Saturday'),
-            _field(_sundayHours, 'Hours · Sunday'),
-            const SizedBox(height: 8),
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.location_city_rounded),
-              title: Text('Operating branch'),
-              subtitle: Text(
-                'Hyderabad only. Additional branches are not enabled.',
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (widget.canEdit)
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Save business profile'),
-                ),
-              )
-            else
-              const Text(
-                'Only business owners, admins or managers can edit this profile.',
-                style: TextStyle(color: SubberryColors.muted, fontSize: 11),
-              ),
-            const SizedBox(height: 16),
-            const BusinessEmptyState(
-              title: 'Business preferences unavailable',
-              message: 'Notification and account preference storage is not configured for this business.',
+          ),
+          if (widget.onEditDetails case final editDetails?) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => editDetails(_details),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit Details'),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    int maxLines = 1,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: TextFormField(
-      controller: controller,
-      readOnly: !widget.canEdit,
-      maxLines: maxLines,
-      decoration: businessInputDecoration(label),
-      validator: label == 'Business name' || label == 'Business category'
-          ? (value) => value == null || value.trim().isEmpty
-                ? 'This field is required.'
-                : null
-          : null,
-    ),
-  );
+  Widget _detail(String label, Object? value) {
+    final text = value?.toString().trim() ?? '';
+    final theme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.labelMedium?.copyWith(color: SubberryColors.muted),
+          ),
+          const SizedBox(height: 3),
+          Text(text.isEmpty ? '—' : text, style: theme.bodyLarge),
+        ],
+      ),
+    );
+  }
 }
 
 void _ignoreModeSwitch() {}

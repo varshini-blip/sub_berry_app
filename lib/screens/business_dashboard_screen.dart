@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../data/mock_data.dart';
 import '../design/subberry_theme.dart';
@@ -12,157 +10,20 @@ import '../models/business_management.dart';
 import '../services/firestore_repository.dart';
 import '../widgets/brand_components.dart';
 import 'business_customers_screen.dart';
-import 'business_analytics_screen.dart';
-import 'business_loyalty_discounts_screen.dart';
 import 'business_module_components.dart';
 import 'business_profile_screen.dart';
 import 'business_subscriptions_screen.dart';
-import 'business_transactions_screen.dart';
 
 enum BusinessSection {
-  overview('Business Overview', Icons.space_dashboard_rounded),
+  overview('Overview', Icons.space_dashboard_rounded),
   customers('Customers', Icons.people_alt_outlined),
-  membershipPlans('Membership Plans', Icons.card_membership_rounded),
-  subscriptions('Subscriptions', Icons.autorenew_rounded),
-  transactions('Transactions', Icons.receipt_long_rounded),
-  loyaltyDiscounts('Loyalty & Discounts', Icons.loyalty_rounded),
-  qrScanner('QR Scanner', Icons.qr_code_scanner_rounded),
-  refunds('Refunds', Icons.currency_exchange_rounded),
-  analytics('Analytics', Icons.query_stats_rounded),
-  branches('Branch Management', Icons.store_mall_directory_outlined),
-  businessProfile('Business Profile', Icons.storefront_outlined),
-  staffRoles('Staff & Roles', Icons.manage_accounts_outlined),
-  campaigns('Campaigns', Icons.campaign_outlined),
-  settings('Business Settings', Icons.settings_outlined);
+  membershipPlans('Plans', Icons.card_membership_rounded),
+  businessProfile('Business Profile', Icons.storefront_outlined);
 
   const BusinessSection(this.label, this.icon);
 
   final String label;
   final IconData icon;
-}
-
-class _BusinessBasicCheckoutDialog extends StatefulWidget {
-  const _BusinessBasicCheckoutDialog();
-
-  @override
-  State<_BusinessBasicCheckoutDialog> createState() =>
-      _BusinessBasicCheckoutDialogState();
-}
-
-class _BusinessBasicCheckoutDialogState
-    extends State<_BusinessBasicCheckoutDialog> {
-  final _razorpay = Razorpay();
-  final _functions = FirebaseFunctions.instanceFor(region: 'us-central1');
-  bool _busy = false;
-  String? _orderId;
-  String? _message;
-  DateTime? _expiresAt;
-
-  @override
-  void initState() {
-    super.initState();
-    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _verify);
-    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse _) {
-      _finish('Payment was interrupted. Tap below to check or retry.');
-    });
-  }
-
-  @override
-  void dispose() {
-    _razorpay.clear();
-    super.dispose();
-  }
-
-  void _finish(String? message, {DateTime? expiresAt}) {
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _message = message;
-      _expiresAt = expiresAt;
-    });
-  }
-
-  Future<void> _pay() async {
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      final result = await _functions
-          .httpsCallable('createBusinessBasicOrder')
-          .call<Map<String, dynamic>>();
-      if (!mounted) return;
-      final data = result.data;
-      final expiry = data['expiresAt'];
-      if (expiry is String) {
-        _finish(null, expiresAt: DateTime.parse(expiry).toLocal());
-        return;
-      }
-      final orderId = data['orderId'];
-      final keyId = data['keyId'];
-      if (orderId is! String || keyId is! String ||
-          data['amount'] != 10000 || data['currency'] != 'INR') {
-        throw StateError('Incomplete Razorpay order');
-      }
-      _orderId = orderId;
-      runZonedGuarded(
-        () => _razorpay.open({
-          'key': keyId,
-          'order_id': orderId,
-          'amount': 10000,
-          'currency': 'INR',
-          'name': 'Subberry',
-          'description': 'Business Basic Subscription · 30 days',
-        }),
-        (_, _) => _finish('Could not open Razorpay. Please try again.'),
-      );
-    } on FirebaseFunctionsException catch (error) {
-      _finish(error.message ?? 'Could not start payment. Please try again.');
-    } on Object {
-      _finish('Could not start payment. Please try again.');
-    }
-  }
-
-  Future<void> _verify(PaymentSuccessResponse response) async {
-    if (_orderId == null || response.orderId != _orderId) return;
-    try {
-      final result = await _functions
-          .httpsCallable('verifyBusinessBasicPayment')
-          .call<Map<String, dynamic>>({
-            'orderId': response.orderId,
-            'paymentId': response.paymentId,
-            'signature': response.signature,
-          });
-      final expiry = DateTime.parse(result.data['expiresAt'] as String);
-      _finish(null, expiresAt: expiry.toLocal());
-    } on Object {
-      _finish('Payment verification is pending. Tap below to check again.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final expiry = _expiresAt;
-    return AlertDialog(
-      title: const Text('Business Basic Subscription'),
-      content: Text(
-        expiry == null
-            ? _message ?? 'Pay ₹100 with Razorpay for 30 days of access.'
-            : 'Active until ${MaterialLocalizations.of(context).formatMediumDate(expiry)}.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(expiry == null ? 'Close' : 'Done'),
-        ),
-        if (expiry == null)
-          FilledButton(
-            onPressed: _busy ? null : _pay,
-            child: Text(_busy ? 'Please wait…' : 'Continue to Razorpay'),
-          ),
-      ],
-    );
-  }
 }
 
 class BusinessDashboardScreen extends StatefulWidget {
@@ -171,11 +32,15 @@ class BusinessDashboardScreen extends StatefulWidget {
     required this.access,
     required this.onSwitchToCustomer,
     required this.onSignOut,
+    this.onEditRegistration,
+    this.repository,
   });
 
   final BusinessAccess access;
   final VoidCallback onSwitchToCustomer;
   final Future<void> Function() onSignOut;
+  final ValueChanged<Map<String, dynamic>>? onEditRegistration;
+  final FirestoreRepository? repository;
 
   @override
   State<BusinessDashboardScreen> createState() =>
@@ -183,169 +48,96 @@ class BusinessDashboardScreen extends StatefulWidget {
 }
 
 class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
-  BusinessSection _selectedSection = BusinessSection.overview;
+  final _sectionHistory = [BusinessSection.overview];
+  BusinessSection get _selectedSection => _sectionHistory.last;
+
+  void _selectSection(BusinessSection section) {
+    if (_selectedSection == section) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      if (section == BusinessSection.overview) _sectionHistory.clear();
+      _sectionHistory.add(section);
+    });
+  }
+
+  void _backToPreviousSection() {
+    if (_sectionHistory.length < 2) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(_sectionHistory.removeLast);
+  }
 
   bool get _canManageBusiness =>
       widget.access.role == BusinessRole.owner ||
       widget.access.role == BusinessRole.admin ||
       widget.access.role == BusinessRole.manager;
 
-  bool get _canManageBilling =>
-      widget.access.role == BusinessRole.owner ||
-      widget.access.role == BusinessRole.admin;
-
   static const _primarySections = [
     BusinessSection.overview,
     BusinessSection.customers,
     BusinessSection.membershipPlans,
-    BusinessSection.analytics,
   ];
-
-  Future<void> _showSections() async {
-    final section = await showModalBottomSheet<BusinessSection>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: SubberryColors.canvas,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 14),
-              child: Text(
-                'Business tools',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            if (_canManageBilling)
-              ListTile(
-                leading: const Icon(Icons.payments_outlined),
-                title: const Text('Business Basic Subscription'),
-                subtitle: const Text('₹100 for 30 days'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(showDialog<void>(
-                    context: this.context,
-                    builder: (_) => const _BusinessBasicCheckoutDialog(),
-                  ));
-                },
-              ),
-            for (final section in BusinessSection.values)
-              ListTile(
-                leading: Icon(section.icon, color: SubberryColors.berry),
-                title: Text(section.label),
-                selected: section == _selectedSection,
-                selectedTileColor: SubberryColors.lavender,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                onTap: () => Navigator.pop(context, section),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (section != null) setState(() => _selectedSection = section);
-  }
 
   @override
   Widget build(BuildContext context) {
     final selectedIndex = _primarySections.indexOf(_selectedSection);
-    return Scaffold(
-      backgroundColor: SubberryColors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: _selectedSection == BusinessSection.overview
-              ? _BusinessOverview(
-                  key: const ValueKey('business-overview'),
-                  roleLabel: widget.access.roleLabel,
-                  businessId: widget.access.businessId,
-                  onNavigate: (section) =>
-                      setState(() => _selectedSection = section),
-                  onSwitchToCustomer: widget.onSwitchToCustomer,
-                  onSignOut: widget.onSignOut,
-                )
-              : _selectedSection == BusinessSection.customers
-              ? BusinessCustomersScreen(
-                  key: const ValueKey('business-customers'),
-                  businessId: widget.access.businessId,
-                )
-              : _selectedSection == BusinessSection.membershipPlans
-              ? BusinessSubscriptionsScreen(
-                  key: const ValueKey('business-plans'),
-                  onSwitchToCustomer: widget.onSwitchToCustomer,
-                  businessId: widget.access.businessId,
-                  plansOnly: true,
-                  canManage: _canManageBusiness,
-                )
-              : _selectedSection == BusinessSection.subscriptions
-              ? BusinessSubscriptionsScreen(
-                  key: const ValueKey('business-subscriptions'),
-                  onSwitchToCustomer: widget.onSwitchToCustomer,
-                  businessId: widget.access.businessId,
-                  canManage: _canManageBusiness,
-                )
-              : _selectedSection == BusinessSection.transactions
-              ? BusinessTransactionsScreen(
-                  key: const ValueKey('business-transactions'),
-                  onSwitchToCustomer: widget.onSwitchToCustomer,
-                  businessId: widget.access.businessId,
-                )
-              : _selectedSection == BusinessSection.loyaltyDiscounts
-              ? BusinessLoyaltyDiscountsScreen(
-                  key: const ValueKey('business-loyalty-discounts'),
-                  onSwitchToCustomer: widget.onSwitchToCustomer,
-                  businessId: widget.access.businessId,
-                  canManage: _canManageBusiness,
-                )
-              : _selectedSection == BusinessSection.analytics
-              ? BusinessAnalyticsScreen(
-                  key: const ValueKey('business-analytics'),
-                  businessId: widget.access.businessId,
-                )
-              : _selectedSection == BusinessSection.branches ||
-                    _selectedSection == BusinessSection.businessProfile ||
-                    _selectedSection == BusinessSection.settings
-              ? BusinessProfileScreen(
-                  key: ValueKey(_selectedSection),
-                  businessId: widget.access.businessId,
-                  canEdit: _canManageBusiness,
-                )
-              : _BusinessSectionPlaceholder(
-                  key: ValueKey(_selectedSection),
-                  section: _selectedSection,
-                  roleLabel: widget.access.roleLabel,
-                  onSwitchToCustomer: widget.onSwitchToCustomer,
-                ),
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex < 0 ? 4 : selectedIndex,
-        onDestinationSelected: (index) {
-          if (index == 4) {
-            _showSections();
-          } else {
-            setState(() => _selectedSection = _primarySections[index]);
-          }
-        },
-        destinations: [
-          for (final section in _primarySections)
-            NavigationDestination(
-              icon: Icon(section.icon),
-              label: section == BusinessSection.overview
-                  ? 'Overview'
-                  : section == BusinessSection.membershipPlans
-                  ? 'Plans'
-                  : section.label,
-            ),
-          const NavigationDestination(
-            icon: Icon(Icons.grid_view_rounded),
-            label: 'More',
+    return PopScope<Object?>(
+      canPop: _selectedSection == BusinessSection.overview,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _backToPreviousSection();
+      },
+      child: Scaffold(
+        backgroundColor: SubberryColors.canvas,
+        body: SafeArea(
+          bottom: false,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: _selectedSection == BusinessSection.overview
+                ? _BusinessOverview(
+                    key: const ValueKey('business-overview'),
+                    roleLabel: widget.access.roleLabel,
+                    businessId: widget.access.businessId,
+                    onNavigate: _selectSection,
+                    onSwitchToCustomer: widget.onSwitchToCustomer,
+                    onSignOut: widget.onSignOut,
+                    repository:
+                        widget.repository ?? FirestoreRepository.instance,
+                  )
+                : _selectedSection == BusinessSection.customers
+                ? BusinessCustomersScreen(
+                    key: const ValueKey('business-customers'),
+                    businessId: widget.access.businessId,
+                  )
+                : _selectedSection == BusinessSection.membershipPlans
+                ? BusinessSubscriptionsScreen(
+                    key: const ValueKey('business-plans'),
+                    onSwitchToCustomer: widget.onSwitchToCustomer,
+                    businessId: widget.access.businessId,
+                    plansOnly: true,
+                    canManage: _canManageBusiness,
+                  )
+                : BusinessProfileScreen(
+                    key: const ValueKey(BusinessSection.businessProfile),
+                    businessId: widget.access.businessId,
+                    onBack: _backToPreviousSection,
+                    repository: widget.repository,
+                    onEditDetails: widget.access.role == BusinessRole.owner
+                        ? widget.onEditRegistration
+                        : null,
+                  ),
           ),
-        ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+          onDestinationSelected: (index) =>
+              _selectSection(_primarySections[index]),
+          destinations: [
+            for (final section in _primarySections)
+              NavigationDestination(
+                icon: Icon(section.icon),
+                label: section.label,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -359,6 +151,7 @@ class _BusinessOverview extends StatefulWidget {
     required this.onNavigate,
     required this.onSwitchToCustomer,
     required this.onSignOut,
+    required this.repository,
   });
 
   final String roleLabel;
@@ -366,6 +159,7 @@ class _BusinessOverview extends StatefulWidget {
   final ValueChanged<BusinessSection> onNavigate;
   final VoidCallback onSwitchToCustomer;
   final Future<void> Function() onSignOut;
+  final FirestoreRepository repository;
 
   @override
   State<_BusinessOverview> createState() => _BusinessOverviewState();
@@ -472,10 +266,9 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
       return;
     }
 
-    final repository = FirestoreRepository.instance;
+    final repository = widget.repository;
     _businessListener = repository
         .watchBusinessRecord(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (record) => _receive('Business profile', () {
             _business = record;
@@ -485,7 +278,6 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
         );
     _subscriptionsListener = repository
         .watchBusinessSubscriptions(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (records) => _receive('Subscriptions', () {
             _subscriptions = records;
@@ -495,7 +287,6 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
         );
     _transactionsListener = repository
         .watchBusinessTransactions(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (records) => _receive('Transactions', () {
             _transactions = records;
@@ -505,7 +296,6 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
         );
     _customersListener = repository
         .watchBusinessCustomers(id)
-        .timeout(const Duration(seconds: 15))
         .listen(
           (records) => _receive('Customers', () {
             _customers = records;
@@ -819,8 +609,15 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
             children: [
               Row(
                 children: [
-                  const BrandLockup(compact: true),
-                  const Spacer(),
+                  const Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: BrandLockup(compact: true),
+                      ),
+                    ),
+                  ),
                   TextButton.icon(
                     onPressed: _signingOut ? null : _confirmSignOut,
                     icon: const Icon(Icons.logout_rounded, size: 18),
@@ -829,23 +626,8 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
                 ],
               ),
               const SizedBox(height: 27),
-              Container(
-                padding: const EdgeInsets.all(21),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [SubberryColors.aubergine, SubberryColors.berry],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [
-                    BoxShadow(
-                      color: SubberryColors.aubergine.withValues(alpha: .18),
-                      blurRadius: 22,
-                      offset: const Offset(0, 11),
-                    ),
-                  ],
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -854,13 +636,13 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
                         const Icon(
                           Icons.storefront_rounded,
                           size: 19,
-                          color: SubberryColors.gold,
+                          color: SubberryColors.action,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           widget.roleLabel.toUpperCase(),
                           style: const TextStyle(
-                            color: Colors.white70,
+                            color: SubberryColors.muted,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.2,
@@ -872,20 +654,11 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
                     const Text(
                       'Your business,\nat a glance.',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: SubberryColors.ink,
                         fontSize: 27,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -.7,
                         height: 1.12,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    const Text(
-                      'A calm place to understand how your community is growing.',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                        height: 1.45,
                       ),
                     ),
                   ],
@@ -936,7 +709,7 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
                 },
               ),
               const SizedBox(height: 23),
-              _AnalyticsCard(
+              _AnalyticsSummary(
                 title: 'Revenue analytics',
                 icon: Icons.trending_up_rounded,
                 message: data.transactions == null
@@ -946,7 +719,7 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
                           '${formatBusinessCurrency(discounts)} discounts given.',
               ),
               const SizedBox(height: 12),
-              _AnalyticsCard(
+              _AnalyticsSummary(
                 title: 'Membership growth',
                 icon: Icons.auto_graph_rounded,
                 message: data.subscriptions == null
@@ -955,113 +728,10 @@ class _BusinessOverviewState extends State<_BusinessOverview> {
                           '$newSubscribers new starts in the last 30 days.',
               ),
               const SizedBox(height: 12),
-              _AnalyticsCard(
+              _AnalyticsSummary(
                 title: 'Membership performance',
                 icon: Icons.card_membership_outlined,
                 message: membershipPerformanceMessage,
-              ),
-              const SizedBox(height: 23),
-              const _SectionHeader(
-                title: 'Activity',
-                subtitle: 'Recent records from this business',
-              ),
-              const SizedBox(height: 12),
-              if (data.transactions == null)
-                _ActivityCard(
-                  icon: Icons.receipt_long_rounded,
-                  title: 'Recent transactions unavailable',
-                  message:
-                      data.errors['Transactions'] ??
-                      'Transaction records could not be loaded.',
-                )
-              else if (transactions.isEmpty)
-                const _ActivityCard(
-                  icon: Icons.receipt_long_rounded,
-                  title: 'Recent transactions',
-                  message: 'No transaction records are available.',
-                )
-              else
-                for (final transaction
-                    in (transactions..sort(
-                          (left, right) => right.date.compareTo(left.date),
-                        ))
-                        .take(3))
-                  _ActivityCard(
-                    icon: Icons.receipt_long_rounded,
-                    title:
-                        '${transaction.customer} · ${transaction.status.label}',
-                    message:
-                        'Bill ${formatBusinessCurrency(transaction.billAmount)} · '
-                        'discount ${formatBusinessCurrency(transaction.discount)} · '
-                        'paid ${formatBusinessCurrency(transaction.amount)} · '
-                        '${formatBusinessDate(transaction.date)}',
-                  ),
-              const SizedBox(height: 10),
-              if (data.subscriptions == null)
-                _ActivityCard(
-                  icon: Icons.person_add_alt_1_rounded,
-                  title: 'Membership activity unavailable',
-                  message:
-                      data.errors['Subscriptions'] ??
-                      'Membership records could not be loaded.',
-                )
-              else if (subscriptions.isEmpty)
-                const _ActivityCard(
-                  icon: Icons.person_add_alt_1_rounded,
-                  title: 'Recently subscribed customers',
-                  message: 'No membership records are available.',
-                )
-              else
-                for (final subscription
-                    in (subscriptions..sort(
-                          (left, right) =>
-                              right.startDate.compareTo(left.startDate),
-                        ))
-                        .take(3))
-                  _ActivityCard(
-                    icon: Icons.person_add_alt_1_rounded,
-                    title: subscription.customer,
-                    message:
-                        '${subscription.plan} · ${formatBusinessDate(subscription.startDate)}',
-                  ),
-              const SizedBox(height: 12),
-              if (data.customers != null && rawCustomers.isEmpty)
-                const _ActivityCard(
-                  icon: Icons.people_alt_outlined,
-                  title: 'No customers yet',
-                  message: 'Business customer summaries will appear here when the trusted backend records them.',
-                )
-              else if (data.customers == null)
-                _ActivityCard(
-                  icon: Icons.people_alt_outlined,
-                  title: 'Customer records unavailable',
-                  message:
-                      data.errors['Customers'] ??
-                      'Customer records could not be loaded.',
-                ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _OverviewQuickAction(
-                    label: 'Customers',
-                    icon: Icons.people_alt_outlined,
-                    onTap: () => widget.onNavigate(BusinessSection.customers),
-                  ),
-                  _OverviewQuickAction(
-                    label: 'Plans',
-                    icon: Icons.card_membership_outlined,
-                    onTap: () =>
-                        widget.onNavigate(BusinessSection.membershipPlans),
-                  ),
-                  _OverviewQuickAction(
-                    label: 'Transactions',
-                    icon: Icons.receipt_long_outlined,
-                    onTap: () =>
-                        widget.onNavigate(BusinessSection.transactions),
-                  ),
-                ],
               ),
             ],
           ),
@@ -1086,23 +756,15 @@ class _BusinessOverviewLoading extends StatelessWidget {
           children: [
             const Row(children: [BrandLockup(compact: true)]),
             const SizedBox(height: 27),
-            Container(
-              padding: const EdgeInsets.all(21),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [SubberryColors.aubergine, SubberryColors.berry],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(26),
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     roleLabel.toUpperCase(),
                     style: const TextStyle(
-                      color: Colors.white70,
+                      color: SubberryColors.muted,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2,
@@ -1112,7 +774,7 @@ class _BusinessOverviewLoading extends StatelessWidget {
                   const Text(
                     'Your business,\nat a glance.',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: SubberryColors.ink,
                       fontSize: 27,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -.7,
@@ -1122,7 +784,7 @@ class _BusinessOverviewLoading extends StatelessWidget {
                   const SizedBox(height: 13),
                   const Text(
                     'Loading live business records…',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                    style: TextStyle(color: SubberryColors.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -1427,25 +1089,6 @@ class _OverviewMessage extends StatelessWidget {
   );
 }
 
-class _OverviewQuickAction extends StatelessWidget {
-  const _OverviewQuickAction({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ActionChip(
-    avatar: Icon(icon, size: 16),
-    label: Text(label),
-    onPressed: onTap,
-  );
-}
-
 class _MetricData {
   const _MetricData(this.label, this.icon, this.value);
 
@@ -1472,7 +1115,7 @@ class _MetricCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(metric.icon, size: 19, color: SubberryColors.violet),
+          Icon(metric.icon, size: 19, color: SubberryColors.action),
           const SizedBox(height: 10),
           Text(
             metric.label,
@@ -1497,8 +1140,8 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
-class _AnalyticsCard extends StatelessWidget {
-  const _AnalyticsCard({
+class _AnalyticsSummary extends StatelessWidget {
+  const _AnalyticsSummary({
     required this.title,
     required this.icon,
     required this.message,
@@ -1509,93 +1152,12 @@ class _AnalyticsCard extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: SubberryColors.paper,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: SubberryColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 19, color: SubberryColors.berry),
-              const SizedBox(width: 9),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Container(
-            height: 94,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: SubberryColors.lavender.withValues(alpha: .55),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: SubberryColors.muted,
-                fontSize: 11,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({
-    required this.icon,
-    required this.title,
-    required this.message,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: SubberryColors.paper,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: SubberryColors.line),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: SubberryColors.violet, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 3),
-                Text(
-                  message,
-                  style: const TextStyle(
-                    color: SubberryColors.muted,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(icon, color: SubberryColors.action),
+    title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    subtitle: Text(message),
+  );
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -1614,75 +1176,6 @@ class _SectionHeader extends StatelessWidget {
         Text(
           subtitle,
           style: const TextStyle(color: SubberryColors.muted, fontSize: 11),
-        ),
-      ],
-    );
-  }
-}
-
-class _BusinessSectionPlaceholder extends StatelessWidget {
-  const _BusinessSectionPlaceholder({
-    super.key,
-    required this.section,
-    required this.roleLabel,
-    required this.onSwitchToCustomer,
-  });
-
-  final BusinessSection section;
-  final String roleLabel;
-  final VoidCallback onSwitchToCustomer;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-          child: Row(
-            children: [const BrandLockup(compact: true), const Spacer()],
-          ),
-        ),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 70,
-                    height: 70,
-                    decoration: const BoxDecoration(
-                      color: SubberryColors.lavender,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      section.icon,
-                      color: SubberryColors.berry,
-                      size: 30,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    section.label,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'This business workspace is available to $roleLabel. '
-                    'Management tools will be connected in upcoming phases.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: SubberryColors.muted,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ],
     );

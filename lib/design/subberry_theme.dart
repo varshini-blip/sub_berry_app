@@ -1,35 +1,114 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class SubberryColors {
-  static const aubergine = Color(0xFF392044);
-  static const berry = Color(0xFF71358C);
-  static const violet = Color(0xFF8A57A1);
-  static const lavender = Color(0xFFF3E8FA);
-  static const lilac = Color(0xFFC9B0D5);
-  static const pink = Color(0xFFF8D9EB);
-  static const mint = Color(0xFFB9D8C8);
-  static const canvas = Color(0xFFFFFCFF);
+  static const accent = Color(0xFF00B14F);
+  static const action = Color(0xFF006F33);
+  static const selection = Color(0xFFEAF7EF);
+  static const selectionBorder = Color(0xFFBBDDC8);
+  static const canvas = Color(0xFFFAFAFA);
   static const paper = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF392044);
-  static const muted = Color(0xFF89818B);
-  static const line = Color(0xFFECE3F0);
-  static const gold = Color(0xFFF0D7A6);
+  static const surface = Color(0xFFF5F5F5);
+  static const ink = Color(0xFF000000);
+  static const muted = Color(0xFF424242);
+  static const line = Color(0xFFE4E4E4);
 }
 
 ThemeData buildSubberryTheme() {
   final ColorScheme scheme = ColorScheme.fromSeed(
-    seedColor: SubberryColors.berry,
+    seedColor: SubberryColors.accent,
     brightness: Brightness.light,
   );
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme.copyWith(
-      primary: SubberryColors.berry,
-      surface: SubberryColors.canvas,
+      primary: SubberryColors.accent,
+      onPrimary: SubberryColors.ink,
+      primaryContainer: SubberryColors.selection,
+      onPrimaryContainer: SubberryColors.ink,
+      secondary: SubberryColors.action,
+      onSecondary: SubberryColors.paper,
+      secondaryContainer: SubberryColors.selection,
+      onSecondaryContainer: SubberryColors.ink,
+      tertiary: SubberryColors.muted,
+      tertiaryContainer: SubberryColors.surface,
+      onTertiaryContainer: SubberryColors.ink,
+      error: SubberryColors.ink,
+      onError: SubberryColors.paper,
+      errorContainer: SubberryColors.surface,
+      onErrorContainer: SubberryColors.ink,
+      surface: SubberryColors.paper,
+      onSurface: SubberryColors.ink,
+      onSurfaceVariant: SubberryColors.muted,
+      surfaceDim: SubberryColors.surface,
+      surfaceBright: SubberryColors.paper,
+      surfaceContainerLowest: SubberryColors.paper,
+      surfaceContainerLow: SubberryColors.canvas,
+      surfaceContainer: SubberryColors.surface,
+      surfaceContainerHigh: SubberryColors.surface,
+      surfaceContainerHighest: SubberryColors.surface,
+      outline: SubberryColors.muted,
+      outlineVariant: SubberryColors.line,
     ),
     scaffoldBackgroundColor: SubberryColors.canvas,
-    fontFamily: 'sans-serif',
+    appBarTheme: const AppBarThemeData(
+      backgroundColor: SubberryColors.paper,
+      foregroundColor: SubberryColors.ink,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: CardThemeData(
+      color: SubberryColors.paper,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: SubberryColors.line),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: SubberryColors.paper,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: SubberryColors.paper,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: SubberryColors.accent,
+        foregroundColor: SubberryColors.ink,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: SubberryColors.action,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: const BorderSide(color: SubberryColors.action),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: SubberryColors.action),
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) &&
+                !states.contains(WidgetState.disabled)
+            ? SubberryColors.accent
+            : null,
+      ),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) &&
+                !states.contains(WidgetState.disabled)
+            ? SubberryColors.ink
+            : null,
+      ),
+    ),
+    fontFamily: 'Poppins',
     textTheme: const TextTheme(
       headlineLarge: TextStyle(
         color: SubberryColors.ink,
@@ -75,6 +154,7 @@ ThemeData buildSubberryTheme() {
       filled: true,
       fillColor: SubberryColors.paper,
       hintStyle: const TextStyle(color: SubberryColors.muted, fontSize: 14),
+      floatingLabelStyle: const TextStyle(color: SubberryColors.ink),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -86,13 +166,18 @@ ThemeData buildSubberryTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: SubberryColors.berry, width: 1.4),
+        borderSide: const BorderSide(color: SubberryColors.action, width: 1.4),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: SubberryColors.aubergine,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      backgroundColor: SubberryColors.paper,
+      contentTextStyle: const TextStyle(color: SubberryColors.ink),
+      actionTextColor: SubberryColors.action,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: SubberryColors.line),
+      ),
     ),
   );
 }

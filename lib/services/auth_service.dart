@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/business_application.dart';
 import '../models/business_access.dart';
+import '../models/business_kyc.dart';
 
 enum AuthenticationMethod { email, google, apple, other }
 
@@ -60,13 +63,17 @@ abstract interface class BusinessWorkspaceGateway {
   Future<BusinessWorkspaceResolution> submitBusinessRegistration({
     required String businessName,
     required String category,
-    required String description,
+    required String businessRegistrationId,
+    required String pan,
     required String businessEmail,
     required String businessPhone,
     required String ownerName,
     required String registeredAddress,
     required String operatingAddress,
+    required Map<BusinessKycKind, BusinessKycDocument> documents,
+    required Map<String, String> kycDetails,
     String? gstin,
+    bool profileUpdate = false,
   });
 }
 
@@ -79,6 +86,7 @@ abstract interface class BusinessReviewGateway {
     required String businessId,
     required String decision,
     String? reason,
+    String? registrationRevision,
   });
 }
 
@@ -155,8 +163,12 @@ class FirebaseAuthService
     }
 
     final response = await _callBusinessFunction('resolveBusinessWorkspace');
-    if (response.status == BusinessWorkspaceStatus.approved) {
+    if (response.businessId != null &&
+        response.status !=
+            BusinessWorkspaceStatus.authorizationRepairRequired) {
       await user.getIdToken(true);
+    }
+    if (response.status == BusinessWorkspaceStatus.approved) {
       final access = await loadBusinessAccess();
       if (!access.canAccessBusiness ||
           access.businessId != response.businessId) {
@@ -172,13 +184,17 @@ class FirebaseAuthService
   Future<BusinessWorkspaceResolution> submitBusinessRegistration({
     required String businessName,
     required String category,
-    required String description,
+    required String businessRegistrationId,
+    required String pan,
     required String businessEmail,
     required String businessPhone,
     required String ownerName,
     required String registeredAddress,
     required String operatingAddress,
+    required Map<BusinessKycKind, BusinessKycDocument> documents,
+    required Map<String, String> kycDetails,
     String? gstin,
+    bool profileUpdate = false,
   }) async {
     final auth = await _initializedAuth;
     if (auth.currentUser == null) {
@@ -191,15 +207,35 @@ class FirebaseAuthService
       data: {
         'businessName': businessName.trim(),
         'category': category.trim(),
-        'description': description.trim(),
+        'businessRegistrationId': businessRegistrationId.trim(),
+        'pan': pan.trim().toUpperCase(),
         'businessEmail': businessEmail.trim(),
         'businessPhone': businessPhone.trim(),
         'ownerName': ownerName.trim(),
         'registeredAddress': registeredAddress.trim(),
         'operatingAddress': operatingAddress.trim(),
         'gstin': gstin?.trim() ?? '',
+        if (profileUpdate) 'profileUpdate': true,
+        'kycDetails': kycDetails,
+        'kycDocuments': {
+          for (final entry in documents.entries)
+            entry.key.key: base64Encode(entry.value.bytes),
+        },
       },
     );
+  }
+
+  Future<void> saveBusinessDetailsDraft(Map<String, String> values) async {
+    final response = await _callBusinessFunctionData(
+      'businessDetails',
+      data: values,
+    );
+    if (response is! Map ||
+        response['businessId'] != values['businessRegistrationId']) {
+      throw const AuthServiceException(
+        'Could not confirm that your business details were saved.',
+      );
+    }
   }
 
   @override
@@ -239,10 +275,16 @@ class FirebaseAuthService
     required String businessId,
     required String decision,
     String? reason,
+    String? registrationRevision,
   }) async {
     final response = await _callBusinessFunctionData(
       'reviewBusinessApplication',
-      data: {'businessId': businessId, 'decision': decision, 'reason': reason},
+      data: {
+        'businessId': businessId,
+        'decision': decision,
+        'reason': reason,
+        'registrationRevision': ?registrationRevision,
+      },
     );
     if (response is! Map ||
         response['businessId'] != businessId ||
@@ -297,6 +339,47 @@ class FirebaseAuthService
   Future<FirebaseFirestore> get firestore async {
     await initialize();
     return FirebaseFirestore.instance;
+  }
+
+  Future<({String name, String mobile})?> syncBusinessRegistrationDraft(
+    ({String name, String mobile})? draft, {
+    required String businessId,
+  }) async {
+    final auth = await _initializedAuth;
+    final user = auth.currentUser;
+    if (user == null) return null;
+    final registrations = FirebaseFirestore.instanceFor(
+      app: auth.app,
+    ).collection('business register');
+    final reference = registrations.doc(businessId);
+    final username = user.displayName?.trim();
+    final email = user.email;
+    final accountFields = <String, String>{
+      'businessId': businessId,
+      if (username != null && username.isNotEmpty) 'username': username,
+      if (email != null && email.isNotEmpty) 'email': email,
+    };
+    if (draft != null) {
+      await reference.set({
+        'businessName': draft.name,
+        'mobile': draft.mobile,
+        ...accountFields,
+      }, SetOptions(merge: true));
+      return draft;
+    }
+    final existing = (await reference.get()).data();
+    final data = existing ?? (await registrations.doc(user.uid).get()).data();
+    final name = data?['businessName'];
+    final mobile = data?['mobile'];
+    if (name is! String || mobile is! String) return null;
+    if (existing == null) {
+      await reference.set({
+        'businessName': name,
+        'mobile': mobile,
+        ...accountFields,
+      }, SetOptions(merge: true));
+    }
+    return (name: name, mobile: mobile);
   }
 
   Future<void> _initializeFirebase() async {

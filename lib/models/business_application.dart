@@ -11,6 +11,7 @@ class BusinessApplication {
     this.registeredAddress = '',
     this.gstin = '',
     this.createdAt,
+    this.registrationRevision,
   });
 
   final String businessId;
@@ -24,6 +25,7 @@ class BusinessApplication {
   final String registeredAddress;
   final String gstin;
   final DateTime? createdAt;
+  final String? registrationRevision;
 
   factory BusinessApplication.fromCallableData(Object? value) {
     if (value is! Map) {
@@ -58,6 +60,7 @@ class BusinessApplication {
       registeredAddress: _optionalString(data, 'registeredAddress'),
       gstin: _optionalString(data, 'gstin'),
       createdAt: createdAt,
+      registrationRevision: data['registrationRevision'] as String?,
     );
   }
 

@@ -10,12 +10,14 @@ class BusinessLoginScreen extends StatelessWidget {
     required this.authenticationSetupError,
     required this.onAuthenticated,
     required this.onBack,
+    required this.onRegistrationDetails,
   });
 
   final AuthGateway authService;
   final String? authenticationSetupError;
   final VoidCallback onAuthenticated;
   final VoidCallback onBack;
+  final ValueChanged<({String name, String mobile})?> onRegistrationDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -25,10 +27,9 @@ class BusinessLoginScreen extends StatelessWidget {
       onAuthenticated: onAuthenticated,
       onContinueAsGuest: onBack,
       onBack: onBack,
-      heading: 'Business sign in',
-      subtitle: 'Sign in or register your business for a Subberry workspace.',
+      business: true,
+      onBusinessRegistrationDetails: onRegistrationDetails,
       showGuestOption: false,
-      registrationLabel: 'Register your business',
     );
   }
 }

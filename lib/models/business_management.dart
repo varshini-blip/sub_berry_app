@@ -1,5 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+bool belongsToMembershipTier(Map<String, dynamic>? data, String tier) =>
+    (data?['currentTier'] ?? data?['tier'])?.toString().trim().toLowerCase() ==
+    tier.trim().toLowerCase();
+
 enum SubscriptionStatus {
   active,
   pastDue,
@@ -105,6 +109,241 @@ class BusinessSubscription {
   );
 }
 
+const purchaseMembershipPlanType = 'purchaseMembership';
+
+typedef PurchaseMembershipRequirements = ({
+  num discountPercent,
+  int minimumPurchases,
+  int maximumPurchases,
+});
+
+enum MembershipDurationUnit { days, months, years }
+
+enum MembershipExpiryRule {
+  expire('Expire at the end of validity'),
+  renewalGracePeriod('Allow a 7-day renewal grace period');
+
+  const MembershipExpiryRule(this.label);
+  final String label;
+}
+
+enum LevelUpFailureRule {
+  returnToPreviousLevel('Reset to Previous Level'),
+  keepProgress('Keep level-up progress');
+
+  const LevelUpFailureRule(this.label);
+  final String label;
+}
+
+typedef MembershipDuration = ({int value, MembershipDurationUnit unit});
+
+typedef MembershipLevelUpTerms = ({
+  int basePricePaise,
+  MembershipDuration validity,
+  int minimumPurchases,
+  MembershipDuration levelUpPeriod,
+  int minimumBillPaise,
+  MembershipExpiryRule? expiryRule,
+  LevelUpFailureRule? failureRule,
+});
+
+/// Returns each customer's best count in a rolling window of verified purchases.
+Map<String, int> membershipLevelUpPurchaseCounts({
+  required String businessId,
+  required MembershipLevelUpTerms terms,
+  required Map<String, Map<String, dynamic>> transactions,
+}) {
+  final target = terms.minimumPurchases;
+  if (target < 1) return const {};
+
+  const paid = {
+    'captured',
+    'completed',
+    'paid',
+    'success',
+    'successful',
+    'succeeded',
+  };
+  const refunded = {
+    'complete',
+    'completed',
+    'refunded',
+    'success',
+    'successful',
+    'succeeded',
+  };
+  final purchases = <String, Map<String, DateTime>>{};
+  final refundedPayments = <String, Set<String>>{};
+
+  for (final entry in transactions.entries) {
+    final data = entry.value;
+    final customer = data['customerId'];
+    if (data['businessId'] != businessId ||
+        customer is! String ||
+        customer.trim().isEmpty ||
+        (data['currency'] != null && data['currency'] != 'INR') ||
+        data['type'] == 'merchant_subscription' ||
+        data['type'] == 'basic_membership') {
+      continue;
+    }
+
+    final paymentId = _businessString(
+      data['razorpayPaymentId'],
+      _businessString(data['paymentId'], entry.key),
+    );
+    final status = data['status']?.toString().trim().toLowerCase();
+    final refunds = data['refunds'];
+    if (status == 'refunded' ||
+        status == 'partially_refunded' ||
+        _businessNumber(data['amountRefundedPaise']) > 0 ||
+        _businessNumber(data['refundedAmountPaise']) > 0 ||
+        _businessNumber(data['amount_refunded']) > 0 ||
+        (refunds is Iterable &&
+            refunds.whereType<Map>().any(
+              (refund) =>
+                  refunded.contains(refund['status']?.toString().toLowerCase()),
+            ))) {
+      (refundedPayments[customer] ??= {}).add(paymentId);
+      continue;
+    }
+    if (data['paymentVerificationStatus'] != 'verified' ||
+        !paid.contains(status)) {
+      continue;
+    }
+
+    final customerPurchases = purchases[customer] ??= {};
+    final paise = data['finalAmountPaise'] ?? data['amountPaise'];
+    final rupees =
+        data['finalAmountInr'] ?? data['amountInr'] ?? data['amount'];
+    final amount = paise is num
+        ? paise
+        : rupees is num
+        ? rupees * 100
+        : null;
+    final date = _businessDate(
+      data['paidAt'] ?? data['transactionAt'] ?? data['createdAt'],
+    );
+    if (amount == null ||
+        !amount.isFinite ||
+        amount <= 0 ||
+        amount < terms.minimumBillPaise ||
+        date == null) {
+      continue;
+    }
+    final existing = customerPurchases[paymentId];
+    if (existing == null || date.isBefore(existing)) {
+      customerPurchases[paymentId] = date.toUtc();
+    }
+  }
+
+  return purchases.map((customer, payments) {
+    final dates = [
+      for (final entry in payments.entries)
+        if (refundedPayments[customer]?.contains(entry.key) != true)
+          entry.value,
+    ]..sort();
+    var first = 0;
+    var best = 0;
+    for (var last = 0; last < dates.length; last++) {
+      while (first < last &&
+          !_withinMembershipPeriod(
+            dates[first],
+            dates[last],
+            terms.levelUpPeriod,
+          )) {
+        first++;
+      }
+      final count = last - first + 1;
+      if (count >= target) {
+        return MapEntry(customer, target);
+      }
+      if (count > best) best = count;
+    }
+    return MapEntry(customer, best);
+  });
+}
+
+bool _withinMembershipPeriod(
+  DateTime start,
+  DateTime end,
+  MembershipDuration period,
+) {
+  if (period.unit == MembershipDurationUnit.days) {
+    final elapsed = end.difference(start);
+    return elapsed.inDays < period.value ||
+        (elapsed.inDays == period.value &&
+            elapsed.inMicroseconds % Duration.microsecondsPerDay == 0);
+  }
+  final months = period.unit == MembershipDurationUnit.years
+      ? period.value * 12
+      : period.value;
+  final elapsedMonths = (end.year - start.year) * 12 + end.month - start.month;
+  if (elapsedMonths != months) return elapsedMonths < months;
+  final lastDay = DateTime.utc(end.year, end.month + 1, 0).day;
+  final deadline = DateTime.utc(
+    end.year,
+    end.month,
+    start.day < lastDay ? start.day : lastDay,
+    start.hour,
+    start.minute,
+    start.second,
+    start.millisecond,
+    start.microsecond,
+  );
+  return !end.isAfter(deadline);
+}
+
+T? _enumByName<T extends Enum>(List<T> values, Object? name) =>
+    values.where((value) => value.name == name).firstOrNull;
+
+MembershipDuration? _membershipDuration(
+  Object? data,
+  Object? legacyValue,
+  MembershipDurationUnit legacyUnit,
+) {
+  if (data == null && legacyValue is int) {
+    return (value: legacyValue, unit: legacyUnit);
+  }
+  if (data case {'value': int value, 'unit': final unitName}) {
+    final unit = _enumByName(MembershipDurationUnit.values, unitName);
+    if (unit != null) return (value: value, unit: unit);
+  }
+  return null;
+}
+
+MembershipLevelUpTerms? _readLevelUpTerms(Map<String, dynamic> data) {
+  if (data case {
+    'planType': purchaseMembershipPlanType,
+    'basePricePaise': int basePrice,
+    'minimumPurchases': int minimum,
+    'minimumBillPaise': int minimumBill,
+  }) {
+    final validity = _membershipDuration(
+      data['validity'],
+      data['validityYears'],
+      MembershipDurationUnit.years,
+    );
+    final period = _membershipDuration(
+      data['levelUpPeriod'],
+      data['levelUpPeriodDays'],
+      MembershipDurationUnit.days,
+    );
+    if (validity == null || period == null) return null;
+    return (
+      basePricePaise: basePrice,
+      validity: validity,
+      minimumPurchases: minimum,
+      levelUpPeriod: period,
+      minimumBillPaise: minimumBill,
+      expiryRule: _enumByName(MembershipExpiryRule.values, data['expiryRule']),
+      failureRule: data['failureRule'] == 'resetProgress'
+          ? LevelUpFailureRule.returnToPreviousLevel
+          : _enumByName(LevelUpFailureRule.values, data['failureRule']),
+    );
+  }
+  return null;
+}
+
 class BusinessMembershipPlan {
   const BusinessMembershipPlan({
     this.id = '',
@@ -116,6 +355,8 @@ class BusinessMembershipPlan {
     this.description = '',
     this.benefits = const [],
     this.branches = const [],
+    this.purchaseRequirements,
+    this.levelUpTerms,
   });
 
   final String id;
@@ -127,6 +368,25 @@ class BusinessMembershipPlan {
   final String description;
   final List<String> benefits;
   final List<String> branches;
+  final PurchaseMembershipRequirements? purchaseRequirements;
+  final MembershipLevelUpTerms? levelUpTerms;
+
+  bool get isPurchaseMembership =>
+      purchaseRequirements != null || levelUpTerms != null;
+
+  const BusinessMembershipPlan.purchaseMembership({
+    this.id = '',
+    required this.name,
+    required this.enabled,
+    this.purchaseRequirements,
+    this.levelUpTerms,
+    this.description = '',
+    required this.branches,
+  }) : assert(purchaseRequirements != null || levelUpTerms != null),
+       price = 0,
+       billingPeriod = '',
+       duration = '',
+       benefits = const [];
 
   factory BusinessMembershipPlan.fromFirestore({
     required String id,
@@ -144,7 +404,56 @@ class BusinessMembershipPlan {
     description: _businessString(data['description'], ''),
     benefits: _businessStringList(data['benefits']),
     branches: _businessStringList(data['branches']),
+    purchaseRequirements: switch (data) {
+      {
+        'planType': purchaseMembershipPlanType,
+        'discountPercent': num discount,
+        'minimumPurchases': int minimum,
+        'maximumPurchases': int maximum,
+      } =>
+        (
+          discountPercent: discount,
+          minimumPurchases: minimum,
+          maximumPurchases: maximum,
+        ),
+      _ => null,
+    },
+    levelUpTerms: _readLevelUpTerms(data),
   );
+
+  Map<String, Object> toFirestore() => {
+    'name': name,
+    'description': description,
+    'branches': branches,
+    'enabled': enabled,
+    if (levelUpTerms case final terms?) ...{
+      'planType': purchaseMembershipPlanType,
+      'basePricePaise': terms.basePricePaise,
+      'validity': {
+        'value': terms.validity.value,
+        'unit': terms.validity.unit.name,
+      },
+      'minimumPurchases': terms.minimumPurchases,
+      'levelUpPeriod': {
+        'value': terms.levelUpPeriod.value,
+        'unit': terms.levelUpPeriod.unit.name,
+      },
+      'minimumBillPaise': terms.minimumBillPaise,
+      'expiryRule': ?terms.expiryRule?.name,
+      'failureRule': ?terms.failureRule?.name,
+    } else if (purchaseRequirements case final requirements?) ...{
+      'planType': purchaseMembershipPlanType,
+      'discountPercent': requirements.discountPercent,
+      'minimumPurchases': requirements.minimumPurchases,
+      'maximumPurchases': requirements.maximumPurchases,
+    } else ...{
+      'pricePaise': price * 100,
+      'currency': 'INR',
+      'billingPeriod': billingPeriod,
+      'duration': duration,
+      'benefits': benefits,
+    },
+  };
 
   BusinessMembershipPlan copyWith({
     String? id,
@@ -166,6 +475,8 @@ class BusinessMembershipPlan {
     description: description ?? this.description,
     benefits: benefits ?? this.benefits,
     branches: branches ?? this.branches,
+    purchaseRequirements: purchaseRequirements,
+    levelUpTerms: levelUpTerms,
   );
 }
 

@@ -183,34 +183,73 @@ class CustomerSubscriptionsScreen extends StatefulWidget {
 class _CustomerSubscriptionsScreenState
     extends State<CustomerSubscriptionsScreen> {
   late bool _activeOnly = widget.activeOnly;
+  late Stream<List<FirestoreDocument>>? _subscriptions = _watchSubscriptions();
+
+  Stream<List<FirestoreDocument>>? _watchSubscriptions() {
+    final uid = widget.customerId;
+    return uid == null ? null : widget.repository.watchCustomerSubscriptions(uid);
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomerSubscriptionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.customerId != widget.customerId ||
+        oldWidget.repository != widget.repository) {
+      _subscriptions = _watchSubscriptions();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final uid = widget.customerId;
     if (uid == null) {
       return const Scaffold(
-        body: _CustomerEmptyState(
-          icon: Icons.lock_outline_rounded,
-          title: 'Memberships',
-          message: 'Sign in to view subscriptions. Your verified business memberships appear here.',
+        body: CustomerTabBackground(
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: _CustomerEmptyState(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Memberships',
+                  message: 'Sign in to view subscriptions. Your verified business memberships appear here.',
+                ),
+              ),
+            ),
+          ),
         ),
       );
     }
     return StreamBuilder<List<FirestoreDocument>>(
-      stream: widget.repository.watchCustomerSubscriptions(uid),
+      stream: _subscriptions,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return const Scaffold(
-            body: _CustomerEmptyState(
-              icon: Icons.cloud_off_outlined,
-              title: 'Subscriptions unavailable',
-              message: 'We could not load your subscriptions. Try again later.',
+            body: CustomerTabBackground(
+              child: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: _CustomerEmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Subscriptions unavailable',
+                      message: 'We could not load your subscriptions. Try again later.',
+                    ),
+                  ),
+                ),
+              ),
             ),
           );
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: CustomerTabBackground(
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: SubberryColors.action,
+                ),
+              ),
+            ),
           );
         }
         final allSubscriptions = (snapshot.data ?? const [])
@@ -234,194 +273,193 @@ class _CustomerSubscriptionsScreenState
     List<_CustomerSubscription> visible,
   ) {
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 15, 20, 28),
-          children: [
-            const _CustomerPageTopline(),
-            const SizedBox(height: 22),
-            const _Eyebrow('YOUR GOOD THINGS'),
-            const SizedBox(height: 7),
-            Text(
-              _activeOnly ? 'Active subscriptions' : 'My subscriptions',
-              style: Theme.of(context).textTheme.headlineLarge
-                  ?.copyWith(fontSize: 29),
-            ),
-            const SizedBox(height: 5),
-            const Text(
-              'Plans, renewals and the perks you already love.',
-              style: TextStyle(color: SubberryColors.muted, fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            _CustomerSegmentedChoice(
-              firstLabel: 'All subscriptions',
-              secondLabel: 'Active only',
-              secondSelected: _activeOnly,
-              onChanged: (active) => setState(() => _activeOnly = active),
-            ),
-            const SizedBox(height: 14),
-            if (visible.isEmpty)
-              const _CustomerEmptyState(
-                icon: Icons.card_membership_outlined,
-                title: 'No subscriptions yet',
-                message: 'Explore a local favourite and start collecting lovely perks.',
-              )
-            else
-              for (final subscription in visible)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _CustomerSubscriptionCard(
-                    subscription: subscription,
-                    onTap: () => _showDetails(subscription),
+      body: CustomerTabBackground(
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 15, 20, 28),
+            children: [
+              Text(
+                _activeOnly ? 'Active subscriptions' : 'My subscriptions',
+                style: Theme.of(context).textTheme.headlineLarge
+                    ?.copyWith(fontSize: 29),
+              ),
+              const SizedBox(height: 16),
+              _CustomerSegmentedChoice(
+                firstLabel: 'All subscriptions',
+                secondLabel: 'Active only',
+                secondSelected: _activeOnly,
+                onChanged: (active) => setState(() => _activeOnly = active),
+              ),
+              const SizedBox(height: 14),
+              if (visible.isEmpty)
+                const _CustomerEmptyState(
+                  icon: Icons.card_membership_outlined,
+                  title: 'No subscriptions yet',
+                  message: 'Explore a local favourite and start collecting lovely perks.',
+                )
+              else
+                for (final subscription in visible)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _CustomerSubscriptionCard(
+                      subscription: subscription,
+                      onTap: () => _showDetails(subscription),
+                    ),
                   ),
-                ),
-            const SizedBox(height: 13),
-            _ExploreMembershipsCard(onTap: _showExploreMemberships),
-            const SizedBox(height: 18),
-          ],
+              const SizedBox(height: 13),
+              _ExploreMembershipsCard(onTap: _showExploreMemberships),
+              const SizedBox(height: 18),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Future<void> _showDetails(_CustomerSubscription subscription) =>
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        backgroundColor: SubberryColors.canvas,
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(21, 4, 21, 22),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    subscription.name,
-                    style: Theme.of(sheetContext).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${subscription.business} · ${subscription.plan}',
-                    style: const TextStyle(
-                      color: SubberryColors.muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                  _AccountInfoRow('Status', subscription.statusLabel),
-                  _AccountInfoRow(
-                    'Subscription price',
-                    _customerMoney(subscription.price),
-                  ),
-                  _AccountInfoRow('Duration', subscription.duration),
-                  _AccountInfoRow(
-                    'Started',
-                    subscription.startDate == null
-                        ? 'Not recorded'
-                        : _customerDate(subscription.startDate!),
-                  ),
-                  _AccountInfoRow(
-                    subscription.state == _SubscriptionState.active
-                        ? 'Next renewal'
-                        : 'Ended / renewal date',
-                    subscription.renewalDate == null
-                        ? 'Not recorded'
-                        : _customerDate(subscription.renewalDate!),
-                  ),
-                  if (subscription.cancelAtCycleEnd)
-                    const _AccountInfoRow(
-                      'Auto-renewal',
-                      'Cancelled at the end of the current paid period',
-                    ),
-                  const SizedBox(height: 13),
-                  Text(
-                    'Included benefits',
-                    style: Theme.of(sheetContext).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 7),
-                  for (final benefit in subscription.benefits)
-                    _BenefitLine(text: benefit),
-                  if (subscription.state == _SubscriptionState.active &&
-                      !subscription.cancelAtCycleEnd) ...[
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          try {
-                            await FirebaseFunctions.instance
-                                .httpsCallable('cancelSubscription')
-                                .call({'businessId': subscription.businessId});
-                            if (sheetContext.mounted) {
-                              Navigator.of(sheetContext).pop();
-                            }
-                            _showSubscriptionMessage(
-                              'Auto-renewal is cancelled. Benefits remain available through this paid period.',
-                            );
-                          } on FirebaseFunctionsException catch (error) {
-                            _showSubscriptionMessage(
-                              error.message ??
-                                  'Could not cancel this subscription.',
-                            );
-                          } on Object catch (error, stackTrace) {
-                            FlutterError.reportError(
-                              FlutterErrorDetails(
-                                exception: error,
-                                stack: stackTrace,
-                                library: 'Subberry subscription cancellation',
-                              ),
-                            );
-                            _showSubscriptionMessage(
-                              'Could not cancel this subscription. Please try again.',
-                            );
-                          }
-                        },
-                        child: const Text('Cancel future renewals'),
-                      ),
-                    ),
-                  ],
-                  if (subscription.state == _SubscriptionState.pending &&
-                      subscription.razorpaySubscriptionId != null) ...[
-                    const SizedBox(height: 14),
-                    OutlinedButton(
-                      onPressed: () async {
-                        Navigator.of(sheetContext).pop();
-                        try {
-                          final result = await FirebaseFunctions.instance
-                              .httpsCallable('refreshSubscriptionStatus')
-                              .call<Map<String, dynamic>>({
-                                'businessId': subscription.businessId,
-                                'subscriptionId': subscription.razorpaySubscriptionId,
-                              });
-                          if (!mounted) return;
-                          _showSubscriptionMessage(result.data['active'] == true
-                              ? 'Payment verified. Your subscription is active.'
-                              : 'Razorpay has not confirmed an active subscription yet.');
-                        } on FirebaseFunctionsException catch (error) {
-                          if (!mounted) return;
-                          _showSubscriptionMessage(error.message ?? 'Could not check payment status.');
-                        }
-                      },
-                      child: const Text('Check payment status'),
-                    ),
-                  ] else if (subscription.state != _SubscriptionState.active) ...[
-                    const SizedBox(height: 14),
-                    const _AccountInfoRow(
-                      'Subscription history',
-                      'This plan is no longer active.',
-                    ),
-                  ],
-                ],
+  Future<void> _showDetails(
+    _CustomerSubscription subscription,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    backgroundColor: SubberryColors.canvas,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(21, 4, 21, 22),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                subscription.name,
+                style: Theme.of(sheetContext).textTheme.headlineMedium,
               ),
-            ),
+              const SizedBox(height: 4),
+              Text(
+                '${subscription.business} · ${subscription.plan}',
+                style: const TextStyle(
+                  color: SubberryColors.muted,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 15),
+              _AccountInfoRow('Status', subscription.statusLabel),
+              _AccountInfoRow(
+                'Subscription price',
+                _customerMoney(subscription.price),
+              ),
+              _AccountInfoRow('Duration', subscription.duration),
+              _AccountInfoRow(
+                'Started',
+                subscription.startDate == null
+                    ? 'Not recorded'
+                    : _customerDate(subscription.startDate!),
+              ),
+              _AccountInfoRow(
+                subscription.state == _SubscriptionState.active
+                    ? 'Next renewal'
+                    : 'Ended / renewal date',
+                subscription.renewalDate == null
+                    ? 'Not recorded'
+                    : _customerDate(subscription.renewalDate!),
+              ),
+              if (subscription.cancelAtCycleEnd)
+                const _AccountInfoRow(
+                  'Auto-renewal',
+                  'Cancelled at the end of the current paid period',
+                ),
+              const SizedBox(height: 13),
+              Text(
+                'Included benefits',
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 7),
+              for (final benefit in subscription.benefits)
+                _BenefitLine(text: benefit),
+              if (subscription.state == _SubscriptionState.active &&
+                  !subscription.cancelAtCycleEnd) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      try {
+                        await FirebaseFunctions.instance
+                            .httpsCallable('cancelSubscription')
+                            .call({'businessId': subscription.businessId});
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        }
+                        _showSubscriptionMessage(
+                          'Auto-renewal is cancelled. Benefits remain available through this paid period.',
+                        );
+                      } on FirebaseFunctionsException catch (error) {
+                        _showSubscriptionMessage(
+                          error.message ??
+                              'Could not cancel this subscription.',
+                        );
+                      } on Object catch (error, stackTrace) {
+                        FlutterError.reportError(
+                          FlutterErrorDetails(
+                            exception: error,
+                            stack: stackTrace,
+                            library: 'Subberry subscription cancellation',
+                          ),
+                        );
+                        _showSubscriptionMessage(
+                          'Could not cancel this subscription. Please try again.',
+                        );
+                      }
+                    },
+                    child: const Text('Cancel future renewals'),
+                  ),
+                ),
+              ],
+              if (subscription.state == _SubscriptionState.pending &&
+                  subscription.razorpaySubscriptionId != null) ...[
+                const SizedBox(height: 14),
+                OutlinedButton(
+                  onPressed: () async {
+                    Navigator.of(sheetContext).pop();
+                    try {
+                      final result = await FirebaseFunctions.instance
+                          .httpsCallable('refreshSubscriptionStatus')
+                          .call<Map<String, dynamic>>({
+                            'businessId': subscription.businessId,
+                            'subscriptionId':
+                                subscription.razorpaySubscriptionId,
+                          });
+                      if (!mounted) return;
+                      _showSubscriptionMessage(
+                        result.data['active'] == true
+                            ? 'Payment verified. Your subscription is active.'
+                            : 'Razorpay has not confirmed an active subscription yet.',
+                      );
+                    } on FirebaseFunctionsException catch (error) {
+                      if (!mounted) return;
+                      _showSubscriptionMessage(
+                        error.message ?? 'Could not check payment status.',
+                      );
+                    }
+                  },
+                  child: const Text('Check payment status'),
+                ),
+              ] else if (subscription.state != _SubscriptionState.active) ...[
+                const SizedBox(height: 14),
+                const _AccountInfoRow(
+                  'Subscription history',
+                  'This plan is no longer active.',
+                ),
+              ],
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   void _showSubscriptionMessage(String message) {
     if (!mounted) return;
@@ -516,11 +554,7 @@ class CustomerMembershipScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(19),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [SubberryColors.aubergine, SubberryColors.berry],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: SubberryColors.paper,
                 borderRadius: BorderRadius.circular(23),
               ),
               child: Column(
@@ -530,14 +564,14 @@ class CustomerMembershipScreen extends StatelessWidget {
                     children: [
                       Icon(
                         Icons.workspace_premium_rounded,
-                        color: SubberryColors.gold,
+                        color: SubberryColors.action,
                         size: 20,
                       ),
                       SizedBox(width: 8),
                       Text(
                         'GOLD MEMBER',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: SubberryColors.muted,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.2,
@@ -549,7 +583,7 @@ class CustomerMembershipScreen extends StatelessWidget {
                   const Text(
                     'Subberry Gold',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: SubberryColors.ink,
                       fontSize: 23,
                       fontWeight: FontWeight.w800,
                     ),
@@ -558,7 +592,7 @@ class CustomerMembershipScreen extends StatelessWidget {
                   const Text(
                     'A little more of the good things, with every visit.',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: SubberryColors.muted,
                       fontSize: 11,
                       height: 1.45,
                     ),
@@ -568,9 +602,9 @@ class CustomerMembershipScreen extends StatelessWidget {
                     spacing: 18,
                     runSpacing: 12,
                     children: [
-                      _WhiteMetric(label: 'Points', value: '1,240'),
-                      _WhiteMetric(label: 'Qualifying spend', value: '₹18,400'),
-                      _WhiteMetric(label: 'Member since', value: '12 Mar 2025'),
+                      _MembershipMetric(label: 'Points', value: '1,240'),
+                      _MembershipMetric(label: 'Qualifying spend', value: '₹18,400'),
+                      _MembershipMetric(label: 'Member since', value: '12 Mar 2025'),
                     ],
                   ),
                 ],
@@ -598,7 +632,7 @@ class CustomerMembershipScreen extends StatelessWidget {
                       const Text(
                         'Gold · highest achieved',
                         style: TextStyle(
-                          color: SubberryColors.berry,
+                          color: SubberryColors.action,
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
                         ),
@@ -611,8 +645,8 @@ class CustomerMembershipScreen extends StatelessWidget {
                     child: const LinearProgressIndicator(
                       value: .61,
                       minHeight: 8,
-                      backgroundColor: SubberryColors.lavender,
-                      color: SubberryColors.berry,
+                      backgroundColor: SubberryColors.selection,
+                      color: SubberryColors.action,
                     ),
                   ),
                   const SizedBox(height: 7),
@@ -837,6 +871,7 @@ class _CustomerDiscount {
 class CustomerDiscountsScreen extends StatefulWidget {
   const CustomerDiscountsScreen({
     super.key,
+    this.business,
     this.customerName,
     this.customerId,
     this.customerEmail,
@@ -846,6 +881,7 @@ class CustomerDiscountsScreen extends StatefulWidget {
     this.isBusinessAccount = false,
   });
 
+  final Business? business;
   final String? customerName;
   final String? customerId;
   final String? customerEmail;
@@ -904,7 +940,8 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
 
   void _bindCustomerStreams() {
     final customerId = widget.customerId;
-    _subscriptionStream = customerId == null ||
+    _subscriptionStream =
+        customerId == null ||
             widget.isBusinessAccount ||
             !widget.autoStartSubscription
         ? null
@@ -969,7 +1006,10 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
   Future<void> _loadDiscounts() async {
     try {
       final documents = await FirestoreRepository.instance
-          .loadPublishedDiscounts(customerId: widget.customerId);
+          .loadPublishedDiscounts(
+            customerId: widget.customerId,
+            businessId: widget.business?.id,
+          );
       if (!mounted) return;
       setState(() {
         _discounts = documents
@@ -1050,185 +1090,188 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
       builder: (context, subscriptionSnapshot) =>
           StreamBuilder<List<FirestoreDocument>>(
             stream: _businessMembershipStream,
-            builder: (context, memberships) =>
-                StreamBuilder<List<FirestoreDocument>>(
-                  stream: _redemptionStream,
-                  builder: (context, redemptionSnapshot) {
-                    _updateRedemptions(redemptionSnapshot.data ?? const []);
-                    final subscription = subscriptionSnapshot.data?.data;
-                    final subscriptionActive =
-                        !widget.isBusinessAccount &&
-                        isActiveBasicMembership(subscription);
-                    final now = DateTime.now();
-                    final eligibleBusinesses = <String>{
-                      for (final record
-                          in memberships.data ?? const <FirestoreDocument>[])
-                        if (hasActiveBusinessMembership(
+            builder: (context, memberships) => StreamBuilder<List<FirestoreDocument>>(
+              stream: _redemptionStream,
+              builder: (context, redemptionSnapshot) {
+                _updateRedemptions(redemptionSnapshot.data ?? const []);
+                final subscription = subscriptionSnapshot.data?.data;
+                final subscriptionActive =
+                    !widget.isBusinessAccount &&
+                    isActiveBasicMembership(subscription);
+                final now = DateTime.now();
+                final eligibleBusinesses = <String>{
+                  for (final record
+                      in memberships.data ?? const <FirestoreDocument>[])
+                    if ((widget.business == null ||
+                            record.data['businessId'] == widget.business!.id) &&
+                        hasActiveBusinessMembership(
                           record.data,
                           record.data['businessId'],
                           now,
                         ))
-                          record.data['businessId'] as String,
-                    };
-                    final visible = _visibleDiscounts(now)
-                        .where(
-                          (discount) =>
-                              discount.state == _selectedState &&
-                              (discount.state == _DiscountState.redeemed ||
-                                  eligibleBusinesses.contains(
-                                    discount.businessId,
-                                  )),
-                        )
-                        .toList();
-                    return Scaffold(
-                      backgroundColor: SubberryColors.canvas,
-                      body: Material(
-                        color: SubberryColors.canvas,
-                        child: SafeArea(
-                          bottom: false,
-                          child: ListView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(20, 15, 20, 28),
-                            children: [
-                              const _CustomerPageTopline(),
-                              const SizedBox(height: 22),
-                              const _Eyebrow('MEMBER-ONLY PERKS'),
-                              const SizedBox(height: 7),
-                              Text(
-                                'My discounts',
-                                style: Theme.of(context).textTheme.headlineLarge
-                                    ?.copyWith(fontSize: 29),
-                              ),
-                              const SizedBox(height: 5),
-                              const Text(
-                                'An active membership unlocks eligible offers at that business.',
-                                style: TextStyle(
-                                  color: SubberryColors.muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              const SizedBox(height: 15),
-                              if (widget.autoStartSubscription)
-                                _membershipPanel(
-                                  subscription: subscription,
-                                  active: subscriptionActive,
-                                  isLoading:
-                                      widget.customerId != null &&
-                                      subscriptionSnapshot.connectionState ==
-                                          ConnectionState.waiting,
-                                  statusError: subscriptionSnapshot.hasError,
-                                ),
-                              if (widget.autoStartSubscription &&
+                      record.data['businessId'] as String,
+                };
+                final visible = _visibleDiscounts(now)
+                    .where(
+                      (discount) =>
+                          discount.state == _selectedState &&
+                          (discount.state == _DiscountState.redeemed ||
+                              eligibleBusinesses.contains(discount.businessId)),
+                    )
+                    .toList();
+                return Scaffold(
+                  backgroundColor: SubberryColors.canvas,
+                  body: Material(
+                    color: SubberryColors.canvas,
+                    child: SafeArea(
+                      bottom: false,
+                      child: ListView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 15, 20, 28),
+                        children: [
+                          const _CustomerPageTopline(),
+                          const SizedBox(height: 22),
+                          const _Eyebrow('MEMBER-ONLY PERKS'),
+                          const SizedBox(height: 7),
+                          Text(
+                            widget.business == null
+                                ? 'My discounts'
+                                : '${widget.business!.name} discounts',
+                            style: Theme.of(context).textTheme.headlineLarge
+                                ?.copyWith(fontSize: 29),
+                          ),
+                          const SizedBox(height: 5),
+                          const Text(
+                            'An active membership unlocks eligible offers at that business.',
+                            style: TextStyle(
+                              color: SubberryColors.muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+                          if (widget.autoStartSubscription)
+                            _membershipPanel(
+                              subscription: subscription,
+                              active: subscriptionActive,
+                              isLoading:
                                   widget.customerId != null &&
-                                  subscriptionSnapshot.hasError)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        _firestoreReadError(
-                                          subscriptionSnapshot.error,
-                                          'Membership status',
-                                        ),
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .error,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                      TextButton.icon(
-                                        onPressed: _retryCustomerStreams,
-                                        icon: const Icon(
-                                          Icons.refresh_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text(
-                                          'Retry membership status',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              const SizedBox(height: 16),
-                              _DiscountStateSelector(
-                                selectedState: _selectedState,
-                                onSelected: (state) =>
-                                    setState(() => _selectedState = state),
-                              ),
-                              const SizedBox(height: 13),
-                              if (widget.customerId != null &&
-                                  memberships.connectionState ==
-                                      ConnectionState.waiting)
-                                const _CustomerEmptyState(
-                                  icon: Icons.lock_outline_rounded,
-                                  title: 'Checking business memberships',
-                                  message: 'Discounts stay locked until membership status is verified.',
-                                )
-                              else if (memberships.hasError)
-                                const _CustomerEmptyState(
-                                  icon: Icons.cloud_off_outlined,
-                                  title: 'Discounts locked',
-                                  message: 'Membership status could not be verified. Discounts remain locked until your account is checked.',
-                                )
-                              else if (eligibleBusinesses.isEmpty &&
-                                  _selectedState != _DiscountState.redeemed)
-                                const _CustomerEmptyState(
-                                  icon: Icons.lock_outline_rounded,
-                                  title: 'Discounts locked',
-                                  message: 'Join a business membership to unlock its eligible discounts.',
-                                )
-                              else if (_loadingDiscounts)
-                                const Center(child: CircularProgressIndicator())
-                              else if (_discountLoadError != null)
-                                _CustomerEmptyState(
-                                  icon: Icons.cloud_off_outlined,
-                                  title: 'Offers unavailable',
-                                  message: _discountLoadError!,
-                                )
-                              else if (visible.isEmpty)
-                                _CustomerEmptyState(
-                                  icon: Icons.local_offer_outlined,
-                                  title:
-                                      'No ${_discountStateLabel(_selectedState).toLowerCase()} discounts',
-                                  message: 'Eligible member offers will appear here.',
-                                )
-                              else
-                                for (final discount in visible)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: _DiscountOfferCard(
-                                      discount: discount,
-                                      onTap: () => _showDiscountDetails(
-                                        discount,
-                                        subscriptionActive: eligibleBusinesses
-                                            .contains(discount.businessId),
-                                      ),
+                                  subscriptionSnapshot.connectionState ==
+                                      ConnectionState.waiting,
+                              statusError: subscriptionSnapshot.hasError,
+                            ),
+                          if (widget.autoStartSubscription &&
+                              widget.customerId != null &&
+                              subscriptionSnapshot.hasError)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    _firestoreReadError(
+                                      subscriptionSnapshot.error,
+                                      'Membership status',
+                                    ),
+                                    style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
+                                      fontSize: 11,
                                     ),
                                   ),
-                              if (_discountLoadError != null)
-                                Align(
-                                  alignment: Alignment.center,
-                                  child: TextButton.icon(
-                                    onPressed: _loadDiscounts,
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    label: const Text('Retry'),
+                                  TextButton.icon(
+                                    onPressed: _retryCustomerStreams,
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'Retry membership status',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 16),
+                          _DiscountStateSelector(
+                            selectedState: _selectedState,
+                            onSelected: (state) =>
+                                setState(() => _selectedState = state),
+                          ),
+                          const SizedBox(height: 13),
+                          if (widget.customerId != null &&
+                              memberships.connectionState ==
+                                  ConnectionState.waiting)
+                            const _CustomerEmptyState(
+                              icon: Icons.lock_outline_rounded,
+                              title: 'Checking business memberships',
+                              message: 'Discounts stay locked until membership status is verified.',
+                            )
+                          else if (memberships.hasError)
+                            const _CustomerEmptyState(
+                              icon: Icons.cloud_off_outlined,
+                              title: 'Discounts locked',
+                              message: 'Membership status could not be verified. Discounts remain locked until your account is checked.',
+                            )
+                          else if (eligibleBusinesses.isEmpty &&
+                              _selectedState != _DiscountState.redeemed)
+                            const _CustomerEmptyState(
+                              icon: Icons.lock_outline_rounded,
+                              title: 'Discounts locked',
+                              message: 'Join a business membership to unlock its eligible discounts.',
+                            )
+                          else if (_loadingDiscounts)
+                            const Center(child: CircularProgressIndicator())
+                          else if (_discountLoadError != null)
+                            _CustomerEmptyState(
+                              icon: Icons.cloud_off_outlined,
+                              title: 'Offers unavailable',
+                              message: _discountLoadError!,
+                            )
+                          else if (visible.isEmpty)
+                            _CustomerEmptyState(
+                              icon: Icons.local_offer_outlined,
+                              title:
+                                  'No ${_discountStateLabel(_selectedState).toLowerCase()} discounts',
+                              message:
+                                  'Eligible member offers will appear here.',
+                            )
+                          else
+                            for (final discount in visible)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _DiscountOfferCard(
+                                  discount: discount,
+                                  onTap: () => _showDiscountDetails(
+                                    discount,
+                                    subscriptionActive: eligibleBusinesses
+                                        .contains(discount.businessId),
                                   ),
                                 ),
-                              const SizedBox(height: 20),
-                              const _AccountSectionTitle(
-                                title: 'Redemption history',
-                                subtitle: 'Offers confirmed by participating businesses.',
                               ),
-                              const SizedBox(height: 10),
-                              _redemptionHistory(redemptionSnapshot),
-                            ],
+                          if (_discountLoadError != null)
+                            Align(
+                              alignment: Alignment.center,
+                              child: TextButton.icon(
+                                onPressed: _loadDiscounts,
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Retry'),
+                              ),
+                            ),
+                          const SizedBox(height: 20),
+                          const _AccountSectionTitle(
+                            title: 'Redemption history',
+                            subtitle:
+                                'Offers confirmed by participating businesses.',
                           ),
-                        ),
+                          const SizedBox(height: 10),
+                          _redemptionHistory(redemptionSnapshot),
+                        ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
     );
   }
@@ -1330,7 +1373,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
             children: [
               const Icon(
                 Icons.storefront_outlined,
-                color: SubberryColors.berry,
+                color: SubberryColors.action,
                 size: 19,
               ),
               const SizedBox(width: 8),
@@ -1378,7 +1421,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
     children: [
       const Icon(
         Icons.check_circle_rounded,
-        color: Color(0xFFEED9A4),
+        color: SubberryColors.action,
         size: 15,
       ),
       const SizedBox(width: 8),
@@ -1386,7 +1429,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
         child: Text(
           label,
           style: const TextStyle(
-            color: Color(0xFFF4EFF8),
+            color: SubberryColors.muted,
             fontSize: 11,
             height: 1.25,
           ),
@@ -1397,13 +1440,13 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
 
   Widget _membershipDetail(IconData icon, String label) => Row(
     children: [
-      Icon(icon, color: const Color(0xFFEED9A4), size: 13),
+      Icon(icon, color: SubberryColors.action, size: 13),
       const SizedBox(width: 7),
       Expanded(
         child: Text(
           label,
           style: const TextStyle(
-            color: Color(0xFFF4EFF8),
+            color: SubberryColors.muted,
             fontSize: 10,
             height: 1.25,
           ),
@@ -1436,9 +1479,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [SubberryColors.aubergine, SubberryColors.berry],
-          ),
+          color: SubberryColors.paper,
           borderRadius: BorderRadius.circular(19),
         ),
         child: const Column(
@@ -1447,7 +1488,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
             Text(
               'BUSINESS ACCOUNT',
               style: TextStyle(
-                color: Colors.white70,
+                color: SubberryColors.muted,
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.1,
@@ -1456,7 +1497,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
             SizedBox(height: 7),
             Text(
               'Business accounts are exempt from the customer Basic Membership fee. No ₹100 payment is required.',
-              style: TextStyle(color: Colors.white, fontSize: 12),
+              style: TextStyle(color: SubberryColors.ink, fontSize: 12),
             ),
           ],
         ),
@@ -1513,9 +1554,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [SubberryColors.aubergine, SubberryColors.berry],
-        ),
+        color: SubberryColors.paper,
         borderRadius: BorderRadius.circular(19),
       ),
       child: Column(
@@ -1526,7 +1565,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
             children: [
               const Icon(
                 Icons.card_membership_rounded,
-                color: Color(0xFFEED9A4),
+                color: SubberryColors.action,
                 size: 26,
               ),
               const SizedBox(width: 10),
@@ -1537,7 +1576,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                     const Text(
                       'BASIC MEMBERSHIP',
                       style: TextStyle(
-                        color: Color(0xFFEED9A4),
+                        color: SubberryColors.action,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.25,
@@ -1547,7 +1586,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                     Text(
                       heading,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: SubberryColors.ink,
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         height: 1.15,
@@ -1565,7 +1604,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
               const Text(
                 '₹100',
                 style: TextStyle(
-                  color: Color(0xFFEED9A4),
+                  color: SubberryColors.action,
                   fontSize: 30,
                   fontWeight: FontWeight.w800,
                   height: 1,
@@ -1578,7 +1617,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                 child: Text(
                   'for 30 days',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: SubberryColors.ink,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1590,7 +1629,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
           const Text(
             'One-time payment · Renew when needed',
             style: TextStyle(
-              color: Color(0xFFE6DCEF),
+              color: SubberryColors.muted,
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
@@ -1599,9 +1638,9 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0x1FFFFFFF),
+              color: SubberryColors.surface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0x33FFFFFF)),
+              border: Border.all(color: SubberryColors.line),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1614,14 +1653,14 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                       : statusLabel == 'Payment pending'
                       ? Icons.hourglass_top_rounded
                       : Icons.info_outline_rounded,
-                  color: const Color(0xFFEED9A4),
+                  color: SubberryColors.action,
                   size: 15,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   statusLabel,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: SubberryColors.ink,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1635,7 +1674,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(
-                color: const Color(0x14FFFFFF),
+                color: SubberryColors.surface,
                 borderRadius: BorderRadius.circular(13),
               ),
               child: Column(
@@ -1678,7 +1717,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
             children: [
               Icon(
                 Icons.lock_outline_rounded,
-                color: Color(0xFFEED9A4),
+                color: SubberryColors.action,
                 size: 14,
               ),
               SizedBox(width: 6),
@@ -1686,7 +1725,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                 child: Text(
                   'Secure payments powered by Razorpay',
                   style: TextStyle(
-                    color: Color(0xFFE6DCEF),
+                    color: SubberryColors.muted,
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1698,7 +1737,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
             const SizedBox(height: 12),
             const Text(
               'Sign in to subscribe and redeem member-only offers.',
-              style: TextStyle(color: Colors.white, fontSize: 11),
+              style: TextStyle(color: SubberryColors.ink, fontSize: 11),
             ),
             const SizedBox(height: 10),
             SizedBox(
@@ -1706,8 +1745,8 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
               child: FilledButton(
                 onPressed: widget.onSignInRequired,
                 style: FilledButton.styleFrom(
-                  backgroundColor: SubberryColors.gold,
-                  foregroundColor: SubberryColors.aubergine,
+                  backgroundColor: SubberryColors.accent,
+                  foregroundColor: SubberryColors.ink,
                 ),
                 child: const Text('Sign in to subscribe · ₹100'),
               ),
@@ -1716,7 +1755,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
             const SizedBox(height: 12),
             const Text(
               'Membership status could not be verified. Retry the status check before starting a payment.',
-              style: TextStyle(color: Colors.white, fontSize: 11),
+              style: TextStyle(color: SubberryColors.ink, fontSize: 11),
             ),
           ] else if (active) ...[
             const SizedBox(height: 12),
@@ -1731,8 +1770,8 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                     ? null
                     : () => _startSubscription(renew: true),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: SubberryColors.gold,
-                  side: const BorderSide(color: SubberryColors.gold),
+                  foregroundColor: SubberryColors.action,
+                  side: const BorderSide(color: SubberryColors.action),
                 ),
                 child: const Text('Renew Now — ₹100'),
               ),
@@ -1750,8 +1789,8 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                     ? null
                     : () => _startSubscription(renew: wasActivated),
                 style: FilledButton.styleFrom(
-                  backgroundColor: SubberryColors.gold,
-                  foregroundColor: SubberryColors.aubergine,
+                  backgroundColor: SubberryColors.accent,
+                  foregroundColor: SubberryColors.ink,
                 ),
                 child: _startingPayment
                     ? const SizedBox(
@@ -1781,8 +1820,8 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                 icon: const Icon(Icons.science_outlined),
                 label: const Text('Demo payment options'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: SubberryColors.berry,
-                  side: const BorderSide(color: SubberryColors.berry),
+                  foregroundColor: SubberryColors.action,
+                  side: const BorderSide(color: SubberryColors.action),
                 ),
               ),
             ),
@@ -2109,7 +2148,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                 code,
                 style: Theme.of(dialogContext).textTheme.headlineMedium
                     ?.copyWith(
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                       letterSpacing: 2,
                       fontWeight: FontWeight.w800,
                     ),
@@ -2190,7 +2229,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                 Text(
                   discount.businessName,
                   style: const TextStyle(
-                    color: SubberryColors.berry,
+                    color: SubberryColors.action,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2225,7 +2264,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                       ? 'Business accounts do not pay the customer Basic Membership fee. Customer discounts require a separate customer account.'
                       : 'Join this business membership to unlock its discounts.',
                   style: TextStyle(
-                    color: SubberryColors.berry,
+                    color: SubberryColors.action,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -2243,14 +2282,14 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: SubberryColors.lavender,
+                    color: SubberryColors.selection,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
                     'Claim code: ${discount.claimCode}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: SubberryColors.aubergine,
+                      color: SubberryColors.ink,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.1,
@@ -2287,17 +2326,9 @@ class _CustomerPageTopline extends StatelessWidget {
   const _CustomerPageTopline();
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      IconButton(
-        tooltip: 'Back',
-        onPressed: () => Navigator.maybePop(context),
-        icon: const Icon(Icons.arrow_back_rounded),
-        color: SubberryColors.aubergine,
-      ),
-      const Spacer(),
-      const BrandLockup(compact: true),
-    ],
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: BackButton(color: SubberryColors.ink),
   );
 }
 
@@ -2309,7 +2340,7 @@ class _Eyebrow extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     label,
     style: const TextStyle(
-      color: SubberryColors.berry,
+      color: SubberryColors.action,
       fontSize: 9,
       fontWeight: FontWeight.w800,
       letterSpacing: 1.4,
@@ -2334,7 +2365,7 @@ class _CustomerSegmentedChoice extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: SubberryColors.lavender,
+      color: SubberryColors.selection,
       borderRadius: BorderRadius.circular(15),
     ),
     child: Row(
@@ -2368,7 +2399,7 @@ class _SegmentButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: Material(
-      color: selected ? SubberryColors.paper : Colors.transparent,
+      color: selected ? SubberryColors.selection : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -2379,7 +2410,7 @@ class _SegmentButton extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: selected ? SubberryColors.aubergine : SubberryColors.muted,
+              color: SubberryColors.ink,
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -2421,12 +2452,12 @@ class _CustomerSubscriptionCard extends StatelessWidget {
                   width: 39,
                   height: 39,
                   decoration: BoxDecoration(
-                    color: SubberryColors.lavender,
+                    color: SubberryColors.selection,
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: const Icon(
                     Icons.card_membership_rounded,
-                    color: SubberryColors.berry,
+                    color: SubberryColors.action,
                     size: 19,
                   ),
                 ),
@@ -2489,7 +2520,7 @@ class _CustomerSubscriptionCard extends StatelessWidget {
                 const Icon(
                   Icons.auto_awesome_outlined,
                   size: 15,
-                  color: SubberryColors.violet,
+                  color: SubberryColors.action,
                 ),
                 const SizedBox(width: 5),
                 Expanded(
@@ -2508,7 +2539,7 @@ class _CustomerSubscriptionCard extends StatelessWidget {
                 const Text(
                   'Details  ›',
                   style: TextStyle(
-                    color: SubberryColors.berry,
+                    color: SubberryColors.action,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2530,14 +2561,14 @@ class _ExploreMembershipsCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
-      color: SubberryColors.lavender.withValues(alpha: .7),
+      color: SubberryColors.paper,
       borderRadius: BorderRadius.circular(18),
     ),
     child: Row(
       children: [
         const Icon(
           Icons.explore_outlined,
-          color: SubberryColors.berry,
+          color: SubberryColors.action,
           size: 22,
         ),
         const SizedBox(width: 10),
@@ -2565,7 +2596,7 @@ class _ExploreMembershipsCard extends StatelessWidget {
           tooltip: 'Explore memberships',
           onPressed: onTap,
           icon: const Icon(Icons.arrow_forward_rounded),
-          color: SubberryColors.berry,
+          color: SubberryColors.action,
         ),
       ],
     ),
@@ -2610,13 +2641,13 @@ class _SubscriptionStateBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFFE6F4EC) : const Color(0xFFF3E8FA),
+        color: active ? SubberryColors.selection : SubberryColors.surface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: active ? const Color(0xFF287A54) : SubberryColors.berry,
+          color: active ? SubberryColors.action : SubberryColors.action,
           fontSize: 9,
           fontWeight: FontWeight.w700,
         ),
@@ -2671,7 +2702,7 @@ class _BenefitLine extends StatelessWidget {
       children: [
         const Icon(
           Icons.check_circle_rounded,
-          color: SubberryColors.violet,
+          color: SubberryColors.action,
           size: 16,
         ),
         const SizedBox(width: 9),
@@ -2686,8 +2717,8 @@ class _BenefitLine extends StatelessWidget {
   );
 }
 
-class _WhiteMetric extends StatelessWidget {
-  const _WhiteMetric({required this.label, required this.value});
+class _MembershipMetric extends StatelessWidget {
+  const _MembershipMetric({required this.label, required this.value});
   final String label;
   final String value;
 
@@ -2695,12 +2726,12 @@ class _WhiteMetric extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+      Text(label, style: const TextStyle(color: SubberryColors.muted, fontSize: 9)),
       const SizedBox(height: 3),
       Text(
         value,
         style: const TextStyle(
-          color: Colors.white,
+          color: SubberryColors.ink,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
@@ -2726,10 +2757,10 @@ class _TierCard extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
     decoration: BoxDecoration(
-      color: tier.current ? SubberryColors.lavender : SubberryColors.paper,
+      color: tier.current ? SubberryColors.selection : SubberryColors.paper,
       borderRadius: BorderRadius.circular(15),
       border: Border.all(
-        color: tier.current ? SubberryColors.lilac : SubberryColors.line,
+        color: tier.current ? SubberryColors.selectionBorder : SubberryColors.line,
       ),
     ),
     child: Row(
@@ -2739,7 +2770,7 @@ class _TierCard extends StatelessWidget {
               ? Icons.workspace_premium_rounded
               : Icons.circle_outlined,
           size: 18,
-          color: SubberryColors.berry,
+          color: SubberryColors.action,
         ),
         const SizedBox(width: 9),
         Expanded(
@@ -2767,14 +2798,18 @@ class _TierCard extends StatelessWidget {
         Text(
           tier.discount,
           style: const TextStyle(
-            color: SubberryColors.berry,
+            color: SubberryColors.action,
             fontSize: 11,
             fontWeight: FontWeight.w800,
           ),
         ),
         if (tier.current) ...[
           const SizedBox(width: 6),
-          const Icon(Icons.check_circle, color: SubberryColors.berry, size: 15),
+          const Icon(
+            Icons.check_circle,
+            color: SubberryColors.action,
+            size: 15,
+          ),
         ],
       ],
     ),
@@ -2805,17 +2840,17 @@ class _DiscountStateSelector extends StatelessWidget {
           label: Text(_discountStateLabel(state)),
           selected: state == selectedState,
           onSelected: (_) => onSelected(state),
-          selectedColor: SubberryColors.lavender,
+          selectedColor: SubberryColors.selection,
           labelStyle: TextStyle(
             color: state == selectedState
-                ? SubberryColors.berry
+                ? SubberryColors.action
                 : SubberryColors.muted,
             fontSize: 10,
             fontWeight: FontWeight.w700,
           ),
           side: BorderSide(
             color: state == selectedState
-                ? SubberryColors.lilac
+                ? SubberryColors.selectionBorder
                 : SubberryColors.line,
           ),
         ),
@@ -2852,12 +2887,12 @@ class _DiscountOfferCard extends StatelessWidget {
                     width: 39,
                     height: 39,
                     decoration: BoxDecoration(
-                      color: SubberryColors.lavender,
+                      color: SubberryColors.selection,
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: const Icon(
                       Icons.local_offer_outlined,
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                       size: 18,
                     ),
                   ),
@@ -2885,7 +2920,7 @@ class _DiscountOfferCard extends StatelessWidget {
                         ? '${discount.value}%'
                         : _customerMoney(discount.value),
                     style: const TextStyle(
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                     ),
@@ -2918,7 +2953,7 @@ class _DiscountOfferCard extends StatelessWidget {
                   Text(
                     isAvailable ? 'View offer  ›' : 'View details  ›',
                     style: const TextStyle(
-                      color: SubberryColors.berry,
+                      color: SubberryColors.action,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2988,7 +3023,7 @@ class _CustomerEmptyState extends StatelessWidget {
     ),
     child: Column(
       children: [
-        Icon(icon, size: 27, color: SubberryColors.violet),
+        Icon(icon, size: 27, color: SubberryColors.action),
         const SizedBox(height: 8),
         Text(title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 4),
@@ -3013,12 +3048,16 @@ class _DemoDataNote extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(11),
     decoration: BoxDecoration(
-      color: SubberryColors.lavender.withValues(alpha: .65),
+      color: SubberryColors.selection.withValues(alpha: .65),
       borderRadius: BorderRadius.circular(13),
     ),
     child: const Row(
       children: [
-        Icon(Icons.info_outline_rounded, size: 15, color: SubberryColors.berry),
+        Icon(
+          Icons.info_outline_rounded,
+          size: 15,
+          color: SubberryColors.action,
+        ),
         SizedBox(width: 7),
         Expanded(
           child: Text(

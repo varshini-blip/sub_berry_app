@@ -1,7 +1,9 @@
+const {randomUUID} = require("node:crypto");
 const {getApps, initializeApp} = require("firebase-admin/app");
 const {getAuth} = require("firebase-admin/auth");
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {HttpsError, onCall} = require("firebase-functions/v2/https");
+const {validateKycDocuments, saveKycDocuments} = require("./business_kyc");
 
 if (getApps().length === 0) initializeApp();
 
@@ -9,6 +11,7 @@ const db = getFirestore();
 const auth = getAuth();
 const BUSINESS_ROLES = new Set(["owner", "admin", "manager", "staff"]);
 const APPROVED_STATUSES = new Set(["approved", "verified"]);
+const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const ADMIN_REVIEW_ROLES = new Set([
   "Super Admin",
   "Business Verification Admin",
@@ -60,7 +63,11 @@ function parseBusinessRegistration(data) {
   }
   const businessName = registrationField(data, "businessName", 120);
   const category = registrationField(data, "category", 80);
-  const description = registrationField(data, "description", 1200);
+  const hasRegistrationIdentifiers = Object.hasOwn(data, "businessRegistrationId") ||
+    Object.hasOwn(data, "pan");
+  const description = registrationField(data, "description", 1200, !hasRegistrationIdentifiers);
+  const businessRegistrationId = registrationField(data, "businessRegistrationId", 120, hasRegistrationIdentifiers);
+  const pan = registrationField(data, "pan", 10, hasRegistrationIdentifiers).toUpperCase();
   const businessEmail = registrationField(data, "businessEmail", 254);
   const businessPhone = registrationField(data, "businessPhone", 24);
   const ownerName = registrationField(data, "ownerName", 120);
@@ -73,6 +80,9 @@ function parseBusinessRegistration(data) {
   }
   if (!/^[+0-9() -]{7,24}$/.test(businessPhone)) {
     throw new HttpsError("invalid-argument", "Enter a valid business phone number.");
+  }
+  if (hasRegistrationIdentifiers && !PAN_PATTERN.test(pan)) {
+    throw new HttpsError("invalid-argument", "Enter a valid PAN.");
   }
   if (
     gstin &&
@@ -90,6 +100,92 @@ function parseBusinessRegistration(data) {
     registeredAddress,
     address: operatingAddress,
     gstin,
+    ...(hasRegistrationIdentifiers ? {businessRegistrationId, pan} : {}),
+  };
+}
+
+function businessDetailsData(businessId, registration) {
+  return {
+    businessId,
+    businessName: registration.name,
+    category: registration.category,
+    pan: registration.pan ?? "",
+    businessEmail: registration.contactEmail,
+    businessPhone: registration.phone,
+    ownerName: registration.ownerName,
+    registeredAddress: registration.registeredAddress,
+    operatingAddress: registration.address,
+    gstin: registration.gstin,
+  };
+}
+
+const businessDetailsCollection = "Business details";
+
+async function saveBusinessDetailsDraft(request) {
+  const uid = requireUid(request);
+  const registration = parseBusinessRegistration(request.data);
+  const businessId = registration.businessRegistrationId;
+  if (!businessId || businessId.includes("/")) {
+    throw new HttpsError("invalid-argument", "A valid Business ID is required.");
+  }
+
+  const businessRef = db.collection("businesses").doc(businessId);
+  await db.runTransaction(async (transaction) => {
+    const [reservation, mapping, business] = await Promise.all([
+      transaction.get(db.collection("businessRegistrationIds").doc(uid)),
+      transaction.get(db.collection("businessUsers").doc(uid)),
+      transaction.get(businessRef),
+    ]);
+    const ownsDraft = mapping.exists
+      ? mapping.get("businessId") === businessId && mapping.get("businessRole") === "owner"
+      : reservation.get("businessId") === businessId;
+    if (!ownsDraft || (business.exists && business.get("ownerUid") !== uid)) {
+      throw new HttpsError("permission-denied", "This Business ID is not assigned to your account.");
+    }
+    if (business.exists && businessReviewStatus(business.data()) !== "rejected") {
+      throw new HttpsError("failed-precondition", "This business application is already submitted.");
+    }
+    transaction.set(db.collection(businessDetailsCollection).doc(businessId), {
+      ...businessDetailsData(businessId, registration),
+      submissionStatus: "draft",
+    });
+  });
+  return {businessId};
+}
+
+function parseKycDetails(data) {
+  // Older app builds do not include the structured KYC form.
+  if (data === undefined) return null;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new HttpsError("invalid-argument", "Enter the KYC details.");
+  }
+  const field = (key, required = true) => registrationField(data, key, 254, required);
+  const validate = (value, pattern, label) => {
+    if (!pattern.test(value)) {
+      throw new HttpsError("invalid-argument", `Enter a valid ${label}.`);
+    }
+    return value;
+  };
+  const upiId = field("upiId", false);
+  if (upiId) validate(upiId, /^[a-z0-9._-]+@[a-z0-9.-]+$/i, "UPI ID");
+  return {
+    username: field("username"),
+    email: validate(field("email"), /^[^@\s]+@[^@\s]+\.[^@\s]+$/, "email address"),
+    mobile: validate(field("mobile").replace(/[\s()-]/g, ""), /^(?:\+?91)?[6-9][0-9]{9}$/, "mobile number"),
+    address: {
+      line1: field("line1"),
+      line2: field("line2", false),
+      city: field("city"),
+      state: field("state"),
+      pincode: validate(field("pincode"), /^[1-9][0-9]{5}$/, "PIN code"),
+    },
+    bankDetails: {
+      bankName: field("bankName"),
+      accountNumber: validate(field("accountNumber"), /^[0-9]{1,34}$/, "bank account number"),
+      ifsc: validate(field("ifsc").toUpperCase(), /^[A-Z]{4}0[A-Z0-9]{6}$/, "IFSC"),
+      merchantId: field("merchantId"),
+      upiId,
+    },
   };
 }
 
@@ -151,7 +247,13 @@ function workspaceResponse(
   business,
   message,
   application,
+  owner,
 ) {
+  const canReadPan = status === "approved" && owner?.role === "owner" &&
+    owner.uid && business?.ownerUid === owner.uid &&
+    application?.ownerUid === owner.uid && application.businessId === businessId;
+  const savedPan = canReadPan ? application.pan : null;
+  const registrationPan = typeof savedPan === "string" ? savedPan.trim().toUpperCase() : "";
   return {
     status,
     ...(businessId ? {businessId} : {}),
@@ -159,6 +261,7 @@ function workspaceResponse(
       ? {business: publicBusinessData(business, application)}
       : {}),
     ...(message ? {message} : {}),
+    ...(PAN_PATTERN.test(registrationPan) ? {registrationPan} : {}),
   };
 }
 
@@ -166,6 +269,7 @@ function businessApplicationData(businessId, business, application = {}) {
   const createdAt = business.createdAt?.toDate?.();
   return {
     businessId,
+    ...(business.registrationRevision ? {registrationRevision: business.registrationRevision} : {}),
     name: business.name ?? "",
     category: business.category ?? "",
     about: business.about ?? "",
@@ -267,6 +371,12 @@ async function findOwnerBusiness(uid, userRecord) {
         mappingRef,
       };
     }
+    if (!claimedBusiness.exists && userRecord.customClaims.businessRole == null) {
+      const reservation = await db.collection("businessRegistrationIds").doc(uid).get();
+      if (reservation.get("businessId") === claimedBusinessId) {
+        return {status: "registration_required"};
+      }
+    }
     return {
       status: "authorization_repair_required",
       businessId: claimedBusinessId,
@@ -277,12 +387,40 @@ async function findOwnerBusiness(uid, userRecord) {
   return {status: "registration_required"};
 }
 
+async function reserveBusinessId(uid) {
+  const reservationRef = db.collection("businessRegistrationIds").doc(uid);
+  const mappingRef = db.collection("businessUsers").doc(uid);
+  const proposedId = db.collection("businesses").doc().id;
+  return db.runTransaction(async (transaction) => {
+    const [reservation, mapping] = await Promise.all([
+      transaction.get(reservationRef), transaction.get(mappingRef),
+    ]);
+    if (mapping.exists) {
+      throw new HttpsError("aborted", "Business access changed. Please sign in again.");
+    }
+    if (reservation.exists) return reservation.get("businessId");
+    transaction.create(reservationRef, {businessId: proposedId});
+    return proposedId;
+  });
+}
+
+async function setRegistrationBusinessClaim(uid, businessId) {
+  const {customClaims: claims = {}} = await auth.getUser(uid);
+  if (claims.businessId === businessId) return;
+  if (claims.businessId != null || claims.businessRole != null) {
+    throw new HttpsError("failed-precondition", "This account has conflicting business access. Contact support.");
+  }
+  await auth.setCustomUserClaims(uid, {...claims, businessId});
+}
+
 async function resolveBusinessWorkspace(request) {
   const uid = requireUid(request);
   const userRecord = await auth.getUser(uid);
   const owner = await findOwnerBusiness(uid, userRecord);
   if (owner.status === "registration_required") {
-    return workspaceResponse("registration_required");
+    const businessId = await reserveBusinessId(uid);
+    await setRegistrationBusinessClaim(uid, businessId);
+    return workspaceResponse("registration_required", businessId);
   }
   if (owner.status === "authorization_repair_required") {
     return workspaceResponse(
@@ -328,6 +466,10 @@ async function resolveBusinessWorkspace(request) {
 
   const reviewStatus = businessReviewStatus(business);
   if (reviewStatus !== "approved") {
+    if (owner.role === "owner" && userRecord.customClaims?.businessId == null &&
+        userRecord.customClaims?.businessRole == null) {
+      await setRegistrationBusinessClaim(uid, owner.businessId);
+    }
     const responseStatus =
       reviewStatus === "rejected" || reviewStatus === "suspended"
         ? reviewStatus
@@ -371,14 +513,29 @@ async function resolveBusinessWorkspace(request) {
     business,
     undefined,
     application,
+    {uid, role: owner.role},
   );
 }
 
 async function registerBusinessApplication(request) {
   const uid = requireUid(request);
   const registration = parseBusinessRegistration(request.data);
+  const {bankDetails, ...kycDetails} = parseKycDetails(request.data.kycDetails) ?? {};
+  const profileUpdate = request.data.profileUpdate === true;
+  const revision = randomUUID();
+  if (profileUpdate && (!registration.businessRegistrationId || !bankDetails)) {
+    throw new HttpsError("invalid-argument", "Business ID and full KYC details are required.");
+  }
+  const documents = validateKycDocuments(request.data.kycDocuments, Boolean(registration.gstin));
   const userRecord = await auth.getUser(uid);
   const mappingRef = db.collection("businessUsers").doc(uid);
+  if (profileUpdate) {
+    const mapping = (await mappingRef.get()).data();
+    if (mapping?.businessRole !== "owner" ||
+        mapping.businessId !== registration.businessRegistrationId) {
+      throw new HttpsError("permission-denied", "Only the registered business owner can edit these details.");
+    }
+  }
   const legacyOwnership = await db
     .collection("businesses")
     .where("ownerUid", "==", uid)
@@ -395,9 +552,16 @@ async function registerBusinessApplication(request) {
       ? legacyOwnership.docs[0].ref
       : db.collection("businesses").doc();
 
+  const kyc = await saveKycDocuments(uid, documents);
   const result = await db.runTransaction(async (transaction) => {
-    const mappingSnapshot = await transaction.get(mappingRef);
+    const [mappingSnapshot, reservation] = await Promise.all([
+      transaction.get(mappingRef),
+      transaction.get(db.collection("businessRegistrationIds").doc(uid)),
+    ]);
     let businessRef = proposedBusinessRef;
+    if (legacyOwnership.empty && reservation.exists) {
+      businessRef = db.collection("businesses").doc(reservation.get("businessId"));
+    }
     let existingMapping = mappingSnapshot.exists
       ? mappingSnapshot.data()
       : null;
@@ -415,9 +579,14 @@ async function registerBusinessApplication(request) {
       businessRef = db.collection("businesses").doc(existingMapping.businessId);
     }
     const applicationRef = businessRef.collection("private").doc("application");
-    const [businessSnapshot, applicationSnapshot] = await Promise.all([
+    const kycRef = db.collection("business kyc").doc(businessRef.id);
+    const registrations = db.collection("business register");
+    const registrationRef = registrations.doc(businessRef.id);
+    const [businessSnapshot, applicationSnapshot, registrationSnapshot, legacyRegistration] = await Promise.all([
       transaction.get(businessRef),
       transaction.get(applicationRef),
+      transaction.get(registrationRef),
+      transaction.get(registrations.doc(uid)),
     ]);
     if (
       businessSnapshot.exists &&
@@ -429,10 +598,22 @@ async function registerBusinessApplication(request) {
         "The existing business record is not owned by this account.",
       );
     }
+    if (profileUpdate && (
+      !existingMapping ||
+      businessRef.id !== registration.businessRegistrationId ||
+      businessSnapshot.get("ownerUid") !== uid ||
+      businessReviewStatus(businessSnapshot.data() ?? {}) !== "approved"
+    )) {
+      throw new HttpsError("failed-precondition", "This approved business is no longer available for editing.");
+    }
+    const needsReverification = profileUpdate || Boolean(businessSnapshot.get("registrationRevision"));
+    if (needsReverification && !bankDetails) {
+      throw new HttpsError("invalid-argument", "Full KYC and bank details are required to resubmit this update.");
+    }
     if (businessSnapshot.exists) {
       const existingBusiness = businessSnapshot.data();
       const reviewStatus = businessReviewStatus(existingBusiness);
-      if (reviewStatus === "approved") {
+      if (reviewStatus === "approved" && !profileUpdate) {
         throw new HttpsError(
           "already-exists",
           "This account already owns an approved business. Refresh business access instead.",
@@ -451,7 +632,7 @@ async function registerBusinessApplication(request) {
       {
         name: registration.name,
         category: registration.category,
-        about: registration.about,
+        ...(registration.about ? {about: registration.about} : {}),
         contactEmail: registration.contactEmail,
         phone: registration.phone,
         address: registration.address,
@@ -465,13 +646,13 @@ async function registerBusinessApplication(request) {
         approvalStatus: "pending",
         verificationStatus: "pending",
         isBusinessApplication: true,
+        ...(needsReverification ? {registrationRevision: revision} : {}),
         rejectionReason: FieldValue.delete(),
-        ...(businessSnapshot.exists
-          ? {updatedAt: FieldValue.serverTimestamp()}
-          : {
-              createdAt: FieldValue.serverTimestamp(),
-              updatedAt: FieldValue.serverTimestamp(),
-            }),
+        // The review queue orders by createdAt and excludes records without it.
+        ...(businessSnapshot.get("createdAt") == null ? {
+          createdAt: FieldValue.serverTimestamp(),
+        } : {}),
+        updatedAt: FieldValue.serverTimestamp(),
       },
       {merge: true},
     );
@@ -484,12 +665,40 @@ async function registerBusinessApplication(request) {
         ownerName: registration.ownerName,
         registeredAddress: registration.registeredAddress,
         gstin: registration.gstin,
+        ...(registration.businessRegistrationId ? {
+          businessRegistrationId: reservation.exists ? businessRef.id : registration.businessRegistrationId,
+          pan: registration.pan,
+        } : {}),
+        kycDocuments: FieldValue.delete(),
+        kycDetails: FieldValue.delete(),
         createdAt:
           applicationSnapshot.get("createdAt") ?? FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       },
       {merge: true},
     );
+    const previousKycDetails = applicationSnapshot.get("kycDetails");
+    const {bankDetails: previousBankDetails, ...previousKycProfile} =
+      previousKycDetails ?? {};
+    const kycRecord = {
+      businessId: businessRef.id,
+      kycDocuments: kyc.records,
+      ...(needsReverification ? {pendingBankDetails: bankDetails} : {}),
+      ...(bankDetails || previousKycDetails ? {
+        kycDetails: {
+          ...(bankDetails ? kycDetails : previousKycProfile),
+          businessId: businessRef.id,
+        },
+      } : {}),
+    };
+    transaction.set(kycRef, kycRecord, {mergeFields: Object.keys(kycRecord)});
+    transaction.set(
+      db.collection(businessDetailsCollection).doc(businessRef.id),
+      businessDetailsData(businessRef.id, registration),
+    );
+    if (!needsReverification && (bankDetails || previousBankDetails)) {
+      transaction.set(db.collection("bankdetails").doc(businessRef.id), bankDetails ?? previousBankDetails);
+    }
     transaction.set(
       mappingRef,
       {
@@ -502,7 +711,23 @@ async function registerBusinessApplication(request) {
       },
       {merge: true},
     );
+    transaction.set(registrationRef, {
+      ...(!registrationSnapshot.exists ? {
+        mobile: legacyRegistration.get("mobile") ?? registration.phone,
+        email: userRecord.email ?? legacyRegistration.get("email") ?? "",
+        username: userRecord.displayName?.trim() || legacyRegistration.get("username") || "",
+      } : {}),
+      businessName: registration.name,
+      businessId: businessRef.id,
+      userId: FieldValue.delete(),
+      ...(registration.pan ? {pan: registration.pan} : {}),
+    }, {merge: true});
     return {businessId: businessRef.id};
+  }).catch(async (error) => {
+    // A domain rejection aborts the transaction. Keep files on ambiguous
+    // infrastructure errors in case Firestore already committed the links.
+    if (error instanceof HttpsError) await kyc.remove();
+    throw error;
   });
   return workspaceResponse(
     "pending",
@@ -525,6 +750,7 @@ async function reviewBusinessApplication(request) {
     typeof request.data?.reason === "string"
       ? request.data.reason.trim().slice(0, 1000)
       : "";
+  const registrationRevision = request.data?.registrationRevision;
   if (
     typeof businessId !== "string" ||
     !businessId.trim() ||
@@ -572,6 +798,22 @@ async function reviewBusinessApplication(request) {
         "failed-precondition",
         "The business owner mapping could not be verified.",
       );
+    }
+    const currentRevision = currentBusiness.get("registrationRevision");
+    if (decision !== "suspended" && currentRevision && (
+      currentRevision !== registrationRevision ||
+      businessReviewStatus(currentBusiness.data()) !== "pending"
+    )) {
+      throw new HttpsError("failed-precondition", "Reload the latest application before reviewing it.");
+    }
+    if (approved && currentRevision) {
+      const kycRef = db.collection("business kyc").doc(businessId);
+      const pendingBankDetails = (await transaction.get(kycRef)).get("pendingBankDetails");
+      if (!pendingBankDetails) {
+        throw new HttpsError("failed-precondition", "Updated bank details are required before approval.");
+      }
+      transaction.set(db.collection("bankdetails").doc(businessId), pendingBankDetails);
+      transaction.update(kycRef, {pendingBankDetails: FieldValue.delete()});
     }
     transaction.update(businessRef, {
       status: approved ? "active" : decision,
@@ -626,12 +868,14 @@ async function listBusinessApplications(request) {
 }
 
 module.exports = {
+  businessDetails: onCall({region: "us-central1"}, saveBusinessDetailsDraft),
+  saveBusinessDetailsDraft: onCall({region: "us-central1"}, saveBusinessDetailsDraft),
   resolveBusinessWorkspace: onCall(
     {region: "us-central1"},
     resolveBusinessWorkspace,
   ),
   registerBusinessApplication: onCall(
-    {region: "us-central1"},
+    {region: "us-central1", memory: "512MiB", concurrency: 2},
     registerBusinessApplication,
   ),
   reviewBusinessApplication: onCall(
@@ -646,5 +890,7 @@ module.exports = {
   businessApplicationData,
   businessReviewStatus,
   parseBusinessRegistration,
+  parseKycDetails,
   publicBusinessData,
+  workspaceResponse,
 };

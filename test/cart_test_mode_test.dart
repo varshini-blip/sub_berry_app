@@ -283,7 +283,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Cart Total'), findsOneWidget);
+      expect(find.text('Total to Unlock'), findsOneWidget);
       expect(find.text('Demo subtotal'), findsOneWidget);
       expect(find.text('Demo Mode'), findsOneWidget);
       expect(find.text('Payable Now'), findsOneWidget);
@@ -334,7 +334,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(cart.items, isEmpty);
       expect(find.text('Your Cart is empty'), findsOneWidget);
-      expect(find.text('Continue Shopping'), findsOneWidget);
+      expect(find.text('discover More Perks'), findsOneWidget);
     },
   );
 

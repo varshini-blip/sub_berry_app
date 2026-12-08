@@ -13,89 +13,95 @@ import 'package:sub_berry_app/services/firestore_repository.dart';
 import 'package:sub_berry_app/widgets/brand_components.dart';
 
 void main() {
-  test(
-    'financial summary uses verified, current records and completed refunds',
-    () {
-      final summary = CustomerFinancialSummary.fromDocuments(
-        now: DateTime(2026, 1, 1),
-        subscriptions: [
-          FirestoreDocument(
-            id: 'monthly',
-            data: {
-              'businessId': 'cafe',
-              'billingPeriod': 'monthly',
-              'amountPaise': 29900,
-              'subscriptionStatus': 'active',
-              'paymentVerificationStatus': 'verified',
-              'razorpayPaymentId': 'pay_monthly',
-              'expiresAt': DateTime(2026, 2, 1),
-            },
+  testWidgets('Home header and navigation fit large text as the viewport resizes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSubberryTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: HomeScreen(
+            userName: 'A very long customer display name',
+            onSearch: () {},
+            onCategorySelected: (_) {},
+            onCart: () {},
+            onNotifications: () {},
           ),
-          FirestoreDocument(
-            id: 'yearly',
-            data: {
-              'businessId': 'salon',
-              'billingPeriod': 'yearly',
-              'amountPaise': 1200000,
-              'subscriptionStatus': 'active',
-              'paymentVerificationStatus': 'verified',
-              'razorpayPaymentId': 'pay_yearly',
-              'expiresAt': DateTime(2026, 12, 31),
-            },
+          bottomNavigationBar: SubberryNavigationBar(
+            selectedIndex: 0,
+            onSelected: (_) {},
           ),
-          FirestoreDocument(
-            id: 'expired',
-            data: {
-              'businessId': 'gym',
-              'billingPeriod': 'monthly',
-              'amountPaise': 90000,
-              'subscriptionStatus': 'active',
-              'paymentVerificationStatus': 'verified',
-              'razorpayPaymentId': 'pay_expired',
-              'expiresAt': DateTime(2025, 12, 31),
-            },
-          ),
-        ],
-        transactions: [
-          FirestoreDocument(
-            id: 'captured',
-            data: {
-              'status': 'captured',
-              'paymentVerificationStatus': 'verified',
-              'amountPaise': 10000,
-              'discountPaise': 2000,
-            },
-          ),
-          FirestoreDocument(
-            id: 'partial-refund',
-            data: {
-              'status': 'partially_refunded',
-              'paymentVerificationStatus': 'verified',
-              'amountPaise': 10000,
-              'discountPaise': 2000,
-              'refunds': [
-                {'status': 'processed', 'amountPaise': 5000},
-                {'status': 'pending', 'amountPaise': 3000},
-              ],
-            },
-          ),
-          FirestoreDocument(
-            id: 'unverified',
-            data: {
-              'status': 'captured',
-              'paymentVerificationStatus': 'pending',
-              'amountPaise': 500000,
-            },
-          ),
-        ],
-      );
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Filter businesses').hitTestable(), findsOneWidget);
 
-      expect(summary.activeSubscriptions, 2);
-      expect(summary.monthlyCommitmentInr, 1299);
-      expect(summary.totalSpentInr, 110);
-      expect(summary.totalSavedInr, 28);
-    },
-  );
+    for (final size in [const Size(800, 360), const Size(800, 1024)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Filter businesses').hitTestable(), findsOneWidget);
+    }
+  });
+
+  testWidgets('Home feed tabs swipe both ways on a narrow screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSubberryTheme(),
+        home: Scaffold(
+          body: HomeScreen(
+            userName: null,
+            onSearch: () {},
+            onCategorySelected: (_) {},
+            onCart: () {},
+            onNotifications: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final newest = find.text('NEW');
+    final mostUsed = find.text('MOST USED');
+    final tabStrip = find.ancestor(
+      of: newest,
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.ensureVisible(newest);
+    await tester.pumpAndSettle();
+    final stripRight = tester.getRect(tabStrip).right;
+    expect(tester.getRect(mostUsed).right, greaterThan(stripRight));
+
+    await tester.drag(tabStrip, const Offset(-150, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(mostUsed).right, lessThan(stripRight));
+    await tester.tap(mostUsed);
+    await tester.pumpAndSettle();
+    expect(find.text('Most loved'), findsOneWidget);
+
+    await tester.drag(tabStrip, const Offset(150, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(newest);
+    await tester.pumpAndSettle();
+    expect(find.text('New around you'), findsOneWidget);
+  });
 
   testWidgets('home tabs switch their feed and keep Trending Perks exclusive', (
     tester,
@@ -106,7 +112,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     String? selectedCategory;
-    String? openedBusiness;
     var cartOpened = false;
     var notificationsOpened = false;
     var trendingRefreshes = 0;
@@ -144,7 +149,6 @@ void main() {
             onCategorySelected: (category) => selectedCategory = category,
             onCart: () => cartOpened = true,
             onNotifications: () => notificationsOpened = true,
-            onBusinessTap: (business) => openedBusiness = business.name,
             businessesStream: Stream.value(businesses),
             trendingBusinessesStream: Stream.value([businesses.first]),
             onRetryTrendingBusinesses: () => trendingRefreshes++,
@@ -159,12 +163,47 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'initial home render');
 
     expect(find.text('Hi, Alex Rivera!'), findsOneWidget);
+    final wordmark = tester.getRect(find.text('SUBBERRY'));
+    expect(
+      tester.getRect(find.byTooltip('Profile')).right,
+      lessThan(wordmark.left),
+    );
+    expect(
+      tester.getRect(find.text('Hi, Alex Rivera!')).top,
+      greaterThanOrEqualTo(wordmark.bottom),
+    );
     expect(find.text('NEW'), findsOneWidget);
     expect(find.text('TOP PICKS'), findsOneWidget);
     expect(find.text('TREND'), findsOneWidget);
     expect(find.text('MOST USED'), findsOneWidget);
+    for (final label in ['NEW', 'TOP PICKS', 'TREND', 'MOST USED']) {
+      expect(
+        tester.widget<Text>(find.text(label)).style?.fontSize,
+        SubberryNavigationBar.labelFontSize,
+      );
+    }
     expect(find.text('Explore Categories'), findsOneWidget);
+    expect(find.text('Your finances'), findsNothing);
     expect(find.text('Trending Perks'), findsNothing);
+
+    final feedTabs = find.ancestor(
+      of: find.text('NEW'),
+      matching: find.byType(SingleChildScrollView),
+    );
+    final newTabLeft = tester.getRect(find.text('NEW')).left;
+    final tabRowRight = tester.getRect(feedTabs).right;
+    expect(
+      tester.getRect(find.text('MOST USED')).right,
+      greaterThan(tabRowRight),
+    );
+    await tester.drag(feedTabs, const Offset(-100, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('MOST USED')).right, lessThan(tabRowRight));
+    expect(find.text('New around you'), findsOneWidget);
+    await tester.drag(feedTabs, const Offset(100, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('NEW')).left, closeTo(newTabLeft, 0.1));
+    expect(find.text('New around you'), findsOneWidget);
 
     await _selectHomeTab(tester, 'TREND');
     expect(tester.takeException(), isNull, reason: 'trend tab');
@@ -201,7 +240,8 @@ void main() {
     expect(tester.getRect(stickyCartIcon).top, greaterThanOrEqualTo(0));
     await tester.ensureVisible(find.text('Oro Coffee House'));
     await tester.tap(find.text('Oro Coffee House'));
-    expect(openedBusiness, 'Oro Coffee House');
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -228,7 +268,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: Stream.value([business]),
           ),
         ),
@@ -271,7 +310,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: Stream.value([business]),
           ),
         ),
@@ -308,8 +346,8 @@ void main() {
           'memberBenefits': ['A complimentary coffee'],
         },
       );
-      String? openedBusiness;
       final cart = CustomerCartService.instance;
+      Business? openedBag;
       for (final item in cart.items) {
         cart.remove(item);
       }
@@ -322,8 +360,8 @@ void main() {
               onSearch: () {},
               onCategorySelected: (_) {},
               onCart: () {},
+              onBusinessBag: (business) => openedBag = business,
               onNotifications: () {},
-              onBusinessTap: (value) => openedBusiness = value.name,
               businessesStream: Stream.value([business]),
               trendingBusinessesStream: Stream.value([business]),
             ),
@@ -338,12 +376,12 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'compact home header');
       await _scrollHomeToFeed(tester);
 
-      expect(find.text('JUST ADDED'), findsOneWidget);
+      expect(find.text('JUST ADDED'), findsNothing);
       expect(find.textContaining('New Local Cafe'), findsOneWidget);
-      expect(find.text('Add to Cart'), findsOneWidget);
+      expect(find.text('Berry It'), findsOneWidget);
       final card = find.byType(BusinessFeedCard);
       final cardRect = tester.getRect(card);
-      final buttonRect = tester.getRect(find.text('Add to Cart'));
+      final buttonRect = tester.getRect(find.text('Berry It'));
       expect(
         find.descendant(
           of: card,
@@ -354,22 +392,30 @@ void main() {
       expect(buttonRect.center.dx, greaterThan(cardRect.center.dx));
       expect(buttonRect.center.dy, greaterThan(cardRect.center.dy));
 
-      await tester.tap(find.text('Add to Cart'));
+      await tester.tap(find.text('Berry It'));
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(cart.items.single.planId, businessBasicPlanRecord.id);
       expect(cart.items.single.priceInr, 100);
-      expect(openedBusiness, isNull);
       ScaffoldMessenger.of(tester.element(find.byType(HomeScreen)))
           .hideCurrentSnackBar();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New Local Cafe'));
-      expect(openedBusiness, 'New Local Cafe');
+      await tester.tap(find.byType(BusinessPhoto));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byTooltip('Cart, 1 items'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
 
       await _selectHomeTab(tester, 'TREND');
-      expect(find.text('Add to Cart'), findsOneWidget);
+      expect(find.text('Berry It'), findsOneWidget);
+      await tester.tap(find.text('Berry It'));
+      await tester.pumpAndSettle();
+      expect(find.text('Already Picked!'), findsOneWidget);
+      expect(find.text('New Local Cafe is in your Berry Bag.'), findsOneWidget);
+      expect(cart.items, hasLength(1));
+      await tester.tap(find.text('Open Bag'));
+      await tester.pumpAndSettle();
+      expect(openedBag?.id, business.id);
 
       for (final item in cart.items) {
         cart.remove(item);
@@ -402,7 +448,6 @@ void main() {
         home: Scaffold(
           body: SearchScreen(
             initialCategory: 'Pet Care',
-            onBusinessTap: (_) {},
             businessesStream: Stream.value([petClinic, cafe]),
           ),
         ),
@@ -427,7 +472,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
           ),
         ),
       ),
@@ -447,6 +491,11 @@ void main() {
   testWidgets('live home tabs use ranked activity and customer usage', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(393, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final newest = Business.fromFirestore(
       id: 'newest',
       data: {
@@ -484,7 +533,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             customerId: 'customer',
             customerUsageLoader: (_) async => {'most-used': _customerUsage(4)},
             basicMembershipStream: Stream<FirestoreDocument?>.value(null),
@@ -500,6 +548,14 @@ void main() {
     expect(find.text('Newest Cafe'), findsOneWidget);
     expect(find.text('Trending Cafe'), findsOneWidget);
     expect(find.text('Most Used Cafe'), findsOneWidget);
+
+    final cards = find.byType(BusinessFeedCard);
+    expect(cards, findsNWidgets(3));
+    final firstCard = tester.getRect(cards.at(0));
+    final secondCard = tester.getRect(cards.at(1));
+    expect(secondCard.left, firstCard.left);
+    expect(secondCard.width, firstCard.width);
+    expect(secondCard.top, greaterThan(firstCard.bottom));
 
     await _selectHomeTab(tester, 'TREND');
     expect(find.text('Trending Cafe'), findsOneWidget);
@@ -534,7 +590,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: Stream<List<Business>>.error(
               FirebaseException(
                 plugin: 'cloud_firestore',
@@ -581,7 +636,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             customerId: 'customer',
             customerUsageLoader: (_) async =>
                 const <String, CustomerBusinessUsage>{},
@@ -616,7 +670,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: const Stream<List<Business>>.empty(),
             onRetryBusinesses: () => retryCount++,
           ),
@@ -655,7 +708,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: Stream.value(const <Business>[]),
           ),
         ),
@@ -689,7 +741,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: controller.stream,
           ),
         ),
@@ -720,7 +771,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             businessesStream: Stream<List<Business>>.error(
               FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
             ),
@@ -763,7 +813,6 @@ void main() {
               onCategorySelected: (_) {},
               onCart: () {},
               onNotifications: () {},
-              onBusinessTap: (_) {},
               customerId: 'customer',
               customerUsageLoader: (_) async =>
                   const <String, CustomerBusinessUsage>{},
@@ -808,7 +857,6 @@ void main() {
               onCategorySelected: (_) {},
               onCart: () {},
               onNotifications: () {},
-              onBusinessTap: (_) {},
               customerId: 'customer',
               customerUsageLoader: (_) async =>
                   const <String, CustomerBusinessUsage>{},
@@ -840,7 +888,6 @@ void main() {
             onCategorySelected: (_) {},
             onCart: () {},
             onNotifications: () {},
-            onBusinessTap: (_) {},
             customerId: 'business-owner',
             isBusinessAccount: true,
             basicMembershipStream: Stream.value(
@@ -876,14 +923,17 @@ void main() {
         'published': true,
       },
     );
+    final hm = Business.fromFirestore(
+      id: 'h-and-m',
+      data: const {'name': 'H&M', 'category': 'Shopping', 'published': true},
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: buildSubberryTheme(),
         home: Scaffold(
           body: SearchScreen(
             initialCategory: null,
-            onBusinessTap: (_) {},
-            businessesStream: Stream.value([business]),
+            businessesStream: Stream.value([business, hm]),
           ),
         ),
       ),
@@ -892,6 +942,15 @@ void main() {
 
     await _scrollHomeToFeed(tester);
     expect(find.text('Web Cafe'), findsOneWidget);
+    expect(find.text('H&M'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image == const AssetImage('assets/businesses/h-and-m.png'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Oro Coffee House'), findsNothing);
   });
 }

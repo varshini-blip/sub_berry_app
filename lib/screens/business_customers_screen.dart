@@ -8,9 +8,14 @@ import '../services/firestore_repository.dart';
 import 'business_module_components.dart';
 
 class BusinessCustomersScreen extends StatefulWidget {
-  const BusinessCustomersScreen({super.key, required this.businessId});
+  const BusinessCustomersScreen({
+    super.key,
+    required this.businessId,
+    this.membershipTier,
+  });
 
   final String? businessId;
+  final String? membershipTier;
 
   @override
   State<BusinessCustomersScreen> createState() =>
@@ -27,8 +32,6 @@ class _BusinessCustomersScreenState extends State<BusinessCustomersScreen> {
   String? _error;
   String? _customerError;
   String? _loyaltyError;
-  late Stream<List<FirestoreDocument>> _customerStream;
-  late Stream<List<FirestoreDocument>> _loyaltyStream;
 
   @override
   void initState() {
@@ -66,63 +69,75 @@ class _BusinessCustomersScreenState extends State<BusinessCustomersScreen> {
       _error = null;
       _customerError = null;
       _loyaltyError = null;
+      _customers = const [];
+      _loyaltyMembers = const [];
     });
-    _customerStream = FirestoreRepository.instance
-        .watchBusinessCustomers(id)
-        .timeout(const Duration(seconds: 15));
-    _loyaltyStream = FirestoreRepository.instance
-        .watchBusinessLoyaltyMembers(id)
-        .timeout(const Duration(seconds: 15));
-    var pending = 2;
-    void receivedFirstValue() {
-      pending--;
-      if (pending == 0 && mounted) setState(() => _loading = false);
+    final awaitingFirstValue = {'customers', 'loyalty'};
+    void received(String source) {
+      if (awaitingFirstValue.remove(source) && awaitingFirstValue.isEmpty) {
+        setState(() => _loading = false);
+      }
     }
 
-    _listener = _customerStream.listen(
-      (records) {
-        if (!mounted) return;
-        setState(() {
-          _customers = records;
-          _customerError = null;
-          _error = _loyaltyError;
-        });
-        if (pending > 0) receivedFirstValue();
-      },
-      onError: (Object error) {
-        if (!mounted) return;
-        setState(() {
-          _loading = false;
-          _customerError = 'Business customer records could not be loaded.';
-          _error = _customerError;
-        });
-      },
-    );
-    _loyaltyListener = _loyaltyStream.listen(
-      (records) {
-        if (!mounted) return;
-        setState(() {
-          _loyaltyMembers = records;
-          _loyaltyError = null;
-          _error = _customerError;
-        });
-        if (pending > 0) receivedFirstValue();
-      },
-      onError: (Object error) {
-        if (!mounted) return;
-        setState(() {
-          _loading = false;
-          _loyaltyError = 'Customer loyalty records could not be loaded.';
-          _error = _loyaltyError;
-        });
-      },
-    );
+    _listener =
+        FirestoreRepository.instance.watchBusinessCustomers(id).listen(
+          (records) {
+            if (!mounted) return;
+            setState(() {
+              _customers = records;
+              _customerError = null;
+              _error = _loyaltyError;
+            });
+            received('customers');
+          },
+          onError: (Object error) {
+            if (!mounted) return;
+            received('customers');
+            setState(() {
+              _loading = false;
+              _customerError = 'Business customer records could not be loaded.';
+              _error = _customerError;
+            });
+          },
+        );
+    _loyaltyListener =
+        FirestoreRepository.instance.watchBusinessLoyaltyMembers(id).listen(
+          (records) {
+            if (!mounted) return;
+            setState(() {
+              _loyaltyMembers = records;
+              _loyaltyError = null;
+              _error = _customerError;
+            });
+            received('loyalty');
+          },
+          onError: (Object error) {
+            if (!mounted) return;
+            received('loyalty');
+            setState(() {
+              _loading = false;
+              _loyaltyError = 'Customer loyalty records could not be loaded.';
+              _error = _loyaltyError;
+            });
+          },
+        );
   }
 
-  List<FirestoreDocument> get _filteredCustomers {
+  List<FirestoreDocument> _filteredCustomers(
+    Map<String, Map<String, dynamic>> loyaltyById,
+  ) {
     final query = _searchController.text.trim().toLowerCase();
-    return _customers
+    final tier = widget.membershipTier;
+    final customers = {
+      for (final member in _loyaltyMembers) member.id: member,
+      for (final customer in _customers) customer.id: customer,
+    };
+    return customers.values
         .where((record) {
+          if (tier != null &&
+              !belongsToMembershipTier(loyaltyById[record.id], tier)) {
+            return false;
+          }
           if (query.isEmpty) return true;
           final values = [
             record.data['displayName'],
@@ -142,19 +157,22 @@ class _BusinessCustomersScreenState extends State<BusinessCustomersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customers = _filteredCustomers;
     final loyaltyById = {
       for (final member in _loyaltyMembers) member.id: member.data,
     };
+    final customers = _filteredCustomers(loyaltyById);
+    final tier = widget.membershipTier;
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BusinessPageHeader(
+          BusinessPageHeader(
             title: 'Customers',
-            subtitle: 'Business-scoped customer records and loyalty status',
+            subtitle: tier == null
+                ? 'Business-scoped customer records and loyalty status'
+                : '$tier Membership',
             onSwitchToCustomer: _ignoreBusinessModeSwitch,
           ),
           const SizedBox(height: 17),
@@ -186,10 +204,14 @@ class _BusinessCustomersScreenState extends State<BusinessCustomersScreen> {
             )
           else if (customers.isEmpty)
             BusinessEmptyState(
-              title: _customers.isEmpty
+              title: tier != null
+                  ? 'No customers match this tier'
+                  : _customers.isEmpty && _loyaltyMembers.isEmpty
                   ? 'No business customers yet'
                   : 'No customers match',
-              message: _customers.isEmpty
+              message: tier != null
+                  ? 'Customers appear here when their verified purchases qualify for $tier Membership.'
+                  : _customers.isEmpty && _loyaltyMembers.isEmpty
                   ? 'Customer summaries will appear here when the trusted backend populates this business workspace.'
                   : 'Try a different name, phone number or email.',
             )
