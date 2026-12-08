@@ -264,7 +264,14 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
               registration: values,
               gstRequired: values['gstin']!.isNotEmpty,
               initialDetails: {
-                'username': widget.username ?? values['ownerName']!,
+                ..._resolution.kycDetails,
+                // Keep the KYC contact information in sync with any edits made
+                // on the preceding business-details form.
+                'username':
+                    _resolution.kycDetails['username']?.trim().isNotEmpty ==
+                        true
+                    ? _resolution.kycDetails['username']!
+                    : widget.username ?? values['ownerName']!,
                 'email': values['businessEmail']!,
                 'mobile': values['businessPhone']!,
               },

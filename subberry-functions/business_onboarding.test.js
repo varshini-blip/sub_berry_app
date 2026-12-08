@@ -8,6 +8,8 @@ const {
   parseBusinessRegistration,
   parseKycDetails,
   publicBusinessData,
+  registrationDetailsWithFallback,
+  savedOwnerKycDetails,
   workspaceResponse,
 } = require("./business_onboarding");
 const {validateKycDocuments} = require("./business_kyc");
@@ -164,6 +166,67 @@ test("saved PAN is returned only to the approved owner of the same application",
   assert.equal(resolve("approved", owner, {...application, businessId: "other"}).registrationPan, undefined);
   assert.equal(resolve("approved", owner, {...application, ownerUid: "previous-owner"}).registrationPan, undefined);
   assert.equal(resolve("approved", owner, {...application, pan: ""}).registrationPan, undefined);
+  assert.equal(
+    resolve("approved", owner, {pan: "ABCDE1234F"}).registrationPan,
+    "ABCDE1234F",
+  );
+});
+
+test("saved KYC values are flattened only for the confirmed business owner", () => {
+  const businessId = "business-1";
+  const business = {ownerUid: "owner-uid"};
+  const application = {businessId, ownerUid: "owner-uid", pan: "ABCDE1234F"};
+  const owner = {uid: "owner-uid", role: "owner"};
+  const details = savedOwnerKycDetails(
+    {
+      kycDetails: {
+        username: "Aarav",
+        email: "owner@example.com",
+        address: {line1: "Market Street", city: "Hyderabad"},
+      },
+    },
+    {bankName: "Fixture Bank", accountNumber: "00123456789", ifsc: "ABCD0123456"},
+  );
+
+  const response = workspaceResponse(
+    "approved", businessId, business, undefined, application, owner, details,
+  );
+  assert.deepEqual(response.kycDetails, {
+    username: "Aarav",
+    email: "owner@example.com",
+    line1: "Market Street",
+    city: "Hyderabad",
+    bankName: "Fixture Bank",
+    accountNumber: "00123456789",
+    ifsc: "ABCD0123456",
+  });
+  assert.equal(
+    workspaceResponse(
+      "approved", businessId, business, undefined, application,
+      {uid: owner.uid, role: "staff"}, details,
+    ).kycDetails,
+    undefined,
+  );
+});
+
+test("legacy business details backfill only missing legal registration fields", () => {
+  const registration = registrationDetailsWithFallback(
+    {ownerName: "Current Owner", businessId: "business-1"},
+    {
+      ownerName: "Old Owner",
+      registeredAddress: "Old registered address",
+      gstin: "36ABCDE1234F1Z5",
+      pan: "ABCDE1234F",
+    },
+  );
+  assert.equal(registration.ownerName, "Current Owner");
+  assert.equal(registration.registeredAddress, "Old registered address");
+  assert.equal(registration.gstin, "36ABCDE1234F1Z5");
+  assert.equal(registration.pan, "ABCDE1234F");
+  assert.equal(
+    registrationDetailsWithFallback({gstin: ""}, {gstin: "36ABCDE1234F1Z5"}).gstin,
+    "",
+  );
 });
 
 test("business review admin access requires an active supported admin role", () => {
