@@ -689,6 +689,31 @@ void main() {
     expect(message, contains('OAuth client configuration is invalid.'));
   });
 
+  test('Firebase distinguishes unknown accounts from invalid credentials', () {
+    expect(
+      FirebaseAuthService.messageForFirebaseException(
+        FirebaseAuthException(code: 'user-not-found'),
+        provider: 'email',
+      ),
+      'Account not found. Please create an account first',
+    );
+    expect(
+      FirebaseAuthService.messageForFirebaseException(
+        FirebaseAuthException(code: 'wrong-password'),
+        provider: 'email',
+      ),
+      'Invalid email or password. Please try again.',
+    );
+    expect(
+      FirebaseAuthService.messageForFirebaseException(
+        FirebaseAuthException(code: 'invalid-credential'),
+        provider: 'email',
+      ),
+      'Check your email and password. If you forgot your password, reset '
+      'it. If you’re new, create an account.',
+    );
+  });
+
   test(
     'missing business callable explains the required backend deployment',
     () {
@@ -1265,7 +1290,7 @@ void main() {
     },
   );
 
-  testWidgets('successful registration navigates to customer home', (
+  testWidgets('successful registration returns to sign in before login', (
     tester,
   ) async {
     await openWelcome(
@@ -1285,6 +1310,22 @@ void main() {
     await tester.enterText(fields.at(3), 'subberry-pass');
     await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back\nto the good stuff.'), findsOneWidget);
+    expect(
+      find.text('Account created. Sign in with your email and password.'),
+      findsOneWidget,
+    );
+    final signInFields = find.byType(TextFormField);
+    expect(signInFields, findsNWidgets(2));
+    expect(
+      tester.widget<TextFormField>(signInFields.first).controller?.text,
+      'morgan@example.com',
+    );
+    await tester.enterText(signInFields.at(1), 'subberry-pass');
+    await tester.ensureVisible(find.text('Sign in').last);
+    await tester.tap(find.text('Sign in').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Hi, Morgan Lee!'), findsOneWidget);
