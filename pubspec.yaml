@@ -72,11 +72,32 @@ flutter:
   assets:
     - assets/brand/google_g.png
     - assets/categories/
+    - assets/category_photos/
     - assets/businesses/
     - assets/fonts/poppins/OFL.txt
     - assets/fonts/barlowcondensed/OFL.txt
+    - assets/fonts/inter/Inter-Variable.ttf
+    - assets/fonts/inter/OFL.txt
 
   fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 100
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 200
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 300
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 700
+        - asset: assets/fonts/inter/Inter-Variable.ttf
+          weight: 800
     - family: Poppins
       fonts:
         - asset: assets/fonts/poppins/Poppins-Regular.ttf

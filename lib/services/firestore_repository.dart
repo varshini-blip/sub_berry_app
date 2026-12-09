@@ -10,6 +10,8 @@ const _hiddenDiscoveryBusinessIds = {
   'ntMEJUhbke6OKqeUhVdo', // tatagroups
 };
 
+/// Legacy test fixture only. It is not exposed by any customer flow.
+@Deprecated('Business plans must be created by the business.')
 const businessBasicPlanRecord = FirestoreDocument(
   id: 'subberry-business-basic',
   data: {
@@ -18,7 +20,7 @@ const businessBasicPlanRecord = FirestoreDocument(
     'currency': 'INR',
     'billingPeriod': 'monthly',
     'duration': '1 month',
-    'description': 'Access membership benefits at this business.',
+    'description': 'Legacy test fixture.',
     'enabled': true,
   },
 );
@@ -106,8 +108,6 @@ abstract interface class CustomerDataRepository {
   );
 
   Stream<FirestoreDocument?> watchCustomerProfile(String customerId);
-
-  Stream<FirestoreDocument?> watchCustomerBasicSubscription(String customerId);
 
   Stream<List<FirestoreDocument>> watchCustomerSubscriptions(String customerId);
 
@@ -655,22 +655,6 @@ class FirestoreRepository implements CustomerDataRepository {
       );
       rethrow;
     }
-  }
-
-  @override
-  Stream<FirestoreDocument?> watchCustomerBasicSubscription(
-    String customerId,
-  ) async* {
-    final database = await _authService.firestore;
-    yield* database
-        .collection('subscriptions')
-        .doc(customerId)
-        .snapshots()
-        .map(
-          (document) => document.exists
-              ? FirestoreDocument(id: document.id, data: document.data()!)
-              : null,
-        );
   }
 
   Stream<List<FirestoreDocument>> watchCustomerDiscountRedemptions(

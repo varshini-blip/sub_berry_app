@@ -23,7 +23,6 @@ const logger = require("firebase-functions/logger");
 // this will be the maximum concurrent request count.
 setGlobalOptions({ maxInstances: 10 });
 
-Object.assign(exports, require("./basic_subscriptions"));
 Object.assign(exports, require("./recurring_subscriptions"));
 exports.syncBusinessMembershipLevel =
   require("./business_membership_levels").syncBusinessMembershipLevel;

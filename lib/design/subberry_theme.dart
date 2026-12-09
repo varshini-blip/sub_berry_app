@@ -2,27 +2,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 abstract final class SubberryColors {
-  static const accent = Color(0xFF00B14F);
-  static const action = Color(0xFF006F33);
-  static const selection = Color(0xFFE3F6E9);
-  static const selectionBorder = Color(0xFFBFDFC9);
-  static const canvas = Color(0xFFF8FCF1);
+  static const accent = Color(0xFF2563EB);
+  static const action = Color(0xFF2563EB);
+  static const selection = Color(0xFFEFF6FF);
+  static const selectionBorder = Color(0xFFBFDBFE);
+  static const canvas = Color(0xFFFFFFFF);
   static const paper = Color(0xFFFFFFFF);
-  static const surface = Color(0xFFEEF5EA);
-  static const ink = Color(0xFF1C2720);
-  static const muted = Color(0xFF4F5F55);
-  static const line = Color(0xFFDCE7DB);
-  static const error = Color(0xFF9A3830);
-  static const errorSurface = Color(0xFFFFF1EC);
+  static const surface = Color(0xFFF7F8FA);
+  static const ink = Color(0xFF171717);
+  static const muted = Color(0xFF64748B);
+  static const line = Color(0xFFE5E7EB);
+  static const success = Color(0xFF16A34A);
+  static const successSurface = Color(0xFFF0FDF4);
+  static const error = Color(0xFFDC2626);
+  static const errorSurface = Color(0xFFFEF2F2);
 }
 
 abstract final class SubberryStyles {
   static const pageInset = 20.0;
-  static const cardRadius = 20.0;
-  static const controlRadius = 14.0;
-  static const cardShadow = [
-    BoxShadow(color: Color(0x0D182E20), blurRadius: 18, offset: Offset(0, 5)),
-  ];
+  static const floatingNavigationClearance = 96.0;
+  static const cardRadius = 12.0;
+  static const controlRadius = 12.0;
+  static const cardShadow = <BoxShadow>[];
   static const cardShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
     side: BorderSide(color: SubberryColors.line),
@@ -31,23 +32,17 @@ abstract final class SubberryStyles {
     color: SubberryColors.paper,
     borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
     border: Border.fromBorderSide(BorderSide(color: SubberryColors.line)),
-    boxShadow: cardShadow,
   );
   static const bottomBar = BoxDecoration(
     color: SubberryColors.paper,
     border: Border(top: BorderSide(color: SubberryColors.line)),
-    boxShadow: [
-      BoxShadow(
-        color: Color(0x0A182E20),
-        blurRadius: 18,
-        offset: Offset(0, -4),
-      ),
-    ],
   );
 }
 
 ThemeData buildSubberryTheme() {
-  const fontFamily = 'Poppins';
+  // Prefer Inter for the neutral, compact product UI. Platforms without an
+  // installed Inter face fall back to their native sans-serif.
+  const fontFamily = 'Inter';
   final ColorScheme scheme = ColorScheme.fromSeed(
     seedColor: SubberryColors.accent,
     brightness: Brightness.light,
@@ -73,13 +68,13 @@ ThemeData buildSubberryTheme() {
     useMaterial3: true,
     colorScheme: scheme.copyWith(
       primary: SubberryColors.accent,
-      onPrimary: SubberryColors.ink,
+      onPrimary: SubberryColors.paper,
       primaryContainer: SubberryColors.selection,
-      onPrimaryContainer: SubberryColors.ink,
+      onPrimaryContainer: SubberryColors.action,
       secondary: SubberryColors.action,
       onSecondary: SubberryColors.paper,
       secondaryContainer: SubberryColors.selection,
-      onSecondaryContainer: SubberryColors.ink,
+      onSecondaryContainer: SubberryColors.action,
       tertiary: SubberryColors.muted,
       tertiaryContainer: SubberryColors.surface,
       onTertiaryContainer: SubberryColors.ink,
@@ -114,28 +109,27 @@ ThemeData buildSubberryTheme() {
     cardTheme: const CardThemeData(
       color: SubberryColors.paper,
       surfaceTintColor: Colors.transparent,
-      shadowColor: Color(0x26182E20),
-      elevation: 1,
+      elevation: 0,
       shape: SubberryStyles.cardShape,
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: SubberryColors.paper,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: SubberryColors.paper,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
       ),
       dragHandleColor: SubberryColors.selectionBorder,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: SubberryColors.accent,
-        foregroundColor: SubberryColors.ink,
-        minimumSize: const Size(0, 46),
+        foregroundColor: SubberryColors.paper,
+        minimumSize: const Size(0, 48),
         textStyle: buttonText,
         shape: buttonShape,
       ),
@@ -144,10 +138,10 @@ ThemeData buildSubberryTheme() {
       style: OutlinedButton.styleFrom(
         foregroundColor: SubberryColors.action,
         backgroundColor: SubberryColors.paper,
-        minimumSize: const Size(0, 46),
+        minimumSize: const Size(0, 48),
         textStyle: buttonText,
         shape: buttonShape,
-        side: const BorderSide(color: SubberryColors.selectionBorder),
+        side: const BorderSide(color: SubberryColors.line),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -172,7 +166,9 @@ ThemeData buildSubberryTheme() {
       secondarySelectedColor: SubberryColors.selection,
       checkmarkColor: SubberryColors.action,
       side: BorderSide(color: SubberryColors.line),
-      shape: StadiumBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+      ),
     ),
     badgeTheme: const BadgeThemeData(
       backgroundColor: SubberryColors.action,
@@ -272,10 +268,11 @@ ThemeData buildSubberryTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: SubberryColors.paper,
+      fillColor: SubberryColors.surface,
       hintStyle: const TextStyle(color: SubberryColors.muted, fontSize: 14),
       floatingLabelStyle: const TextStyle(color: SubberryColors.action),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      constraints: const BoxConstraints(minHeight: 48),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: fieldBorder,
       enabledBorder: fieldBorder,
       focusedBorder: fieldBorder.copyWith(
@@ -294,7 +291,7 @@ ThemeData buildSubberryTheme() {
       contentTextStyle: const TextStyle(color: SubberryColors.ink),
       actionTextColor: SubberryColors.action,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: SubberryColors.line),
       ),
     ),

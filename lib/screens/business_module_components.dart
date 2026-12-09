@@ -225,13 +225,15 @@ class BusinessStatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: positive ? SubberryColors.selection : SubberryColors.surface,
-        borderRadius: BorderRadius.circular(20),
+        color: positive
+            ? SubberryColors.successSurface
+            : SubberryColors.surface,
+        borderRadius: BorderRadius.circular(SubberryStyles.controlRadius),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: SubberryColors.ink,
+          color: positive ? SubberryColors.success : SubberryColors.ink,
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),

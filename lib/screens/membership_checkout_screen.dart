@@ -393,7 +393,7 @@ class _CheckoutMembershipCard extends StatelessWidget {
               onPressed: onPay,
               style: FilledButton.styleFrom(
                 backgroundColor: SubberryColors.accent,
-                foregroundColor: SubberryColors.ink,
+                foregroundColor: SubberryColors.paper,
                 padding: const EdgeInsets.symmetric(vertical: 13),
               ),
               child: Text('Pay ₹${item.priceInr ?? 0}'),

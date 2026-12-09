@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,7 +57,20 @@ class BusinessDashboardScreen extends StatefulWidget {
 
 class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
   final _sectionHistory = [BusinessSection.overview];
+  late final PageController _pageController;
   BusinessSection get _selectedSection => _sectionHistory.last;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   void _selectSection(BusinessSection section) {
     if (_selectedSection == section) return;
@@ -65,12 +79,35 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
       if (section == BusinessSection.overview) _sectionHistory.clear();
       _sectionHistory.add(section);
     });
+    final targetIndex = _primarySections.indexOf(section);
+    if (targetIndex >= 0) _syncPrimaryPage(targetIndex, animate: true);
+  }
+
+  void _syncPrimaryPage(int index, {required bool animate}) {
+    if (!_pageController.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncPrimaryPage(index, animate: false);
+      });
+      return;
+    }
+    if (_pageController.page?.round() == index) return;
+    if (animate) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _pageController.jumpToPage(index);
+    }
   }
 
   void _backToPreviousSection() {
     if (_sectionHistory.length < 2) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(_sectionHistory.removeLast);
+    final targetIndex = _primarySections.indexOf(_selectedSection);
+    if (targetIndex >= 0) _syncPrimaryPage(targetIndex, animate: false);
   }
 
   void _openAccountProfile() {
@@ -109,60 +146,202 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
       },
       child: Scaffold(
         backgroundColor: SubberryColors.canvas,
-        body: SafeArea(
-          bottom: false,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: _selectedSection == BusinessSection.overview
-                ? _BusinessOverview(
-                    key: const ValueKey('business-overview'),
-                    roleLabel: widget.access.roleLabel,
-                    businessId: widget.access.businessId,
-                    onNavigate: _selectSection,
-                    onSwitchToCustomer: widget.onSwitchToCustomer,
-                    onOpenProfile: _openAccountProfile,
-                    repository:
-                        widget.repository ?? FirestoreRepository.instance,
-                  )
-                : _selectedSection == BusinessSection.customers
-                ? BusinessCustomersScreen(
-                    key: const ValueKey('business-customers'),
-                    businessId: widget.access.businessId,
-                  )
-                : _selectedSection == BusinessSection.membershipPlans
-                ? BusinessSubscriptionsScreen(
-                    key: const ValueKey('business-plans'),
-                    onSwitchToCustomer: widget.onSwitchToCustomer,
-                    businessId: widget.access.businessId,
-                    plansOnly: true,
-                    canManage: _canManageBusiness,
-                  )
-                : BusinessProfileScreen(
-                    key: const ValueKey(BusinessSection.businessProfile),
-                    businessId: widget.access.businessId,
-                    onBack: _backToPreviousSection,
-                    repository: widget.repository,
-                    onEditDetails: widget.access.role == BusinessRole.owner
-                        ? widget.onEditRegistration
-                        : null,
+        extendBody: true,
+        body: Padding(
+          padding: const EdgeInsets.only(
+            bottom: SubberryStyles.floatingNavigationClearance,
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: _selectedSection == BusinessSection.businessProfile
+                ? BusinessProfileScreen(
+                  key: const ValueKey(BusinessSection.businessProfile),
+                  businessId: widget.access.businessId,
+                  onBack: _backToPreviousSection,
+                  repository: widget.repository,
+                  onEditDetails: widget.access.role == BusinessRole.owner
+                      ? widget.onEditRegistration
+                      : null,
+                )
+                : PageView(
+                  controller: _pageController,
+                  physics: const BouncingScrollPhysics(),
+                  onPageChanged: (index) =>
+                      _selectSection(_primarySections[index]),
+                  children: [
+                    _BusinessOverview(
+                      key: const ValueKey('business-overview'),
+                      roleLabel: widget.access.roleLabel,
+                      businessId: widget.access.businessId,
+                      onNavigate: _selectSection,
+                      onSwitchToCustomer: widget.onSwitchToCustomer,
+                      onOpenProfile: _openAccountProfile,
+                      repository: widget.repository ?? FirestoreRepository.instance,
+                    ),
+                    BusinessCustomersScreen(
+                      key: const ValueKey('business-customers'),
+                      businessId: widget.access.businessId,
+                    ),
+                    BusinessSubscriptionsScreen(
+                      key: const ValueKey('business-plans'),
+                      onSwitchToCustomer: widget.onSwitchToCustomer,
+                      businessId: widget.access.businessId,
+                      plansOnly: true,
+                      canManage: _canManageBusiness,
+                    ),
+                  ],
                   ),
           ),
         ),
-        bottomNavigationBar: DecoratedBox(
-          decoration: SubberryStyles.bottomBar,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: NavigationBar(
-              selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
-              onDestinationSelected: (index) =>
-                  _selectSection(_primarySections[index]),
-              destinations: [
-                for (final section in _primarySections)
-                  NavigationDestination(
-                    icon: Icon(section.icon),
-                    label: section.label,
+        bottomNavigationBar: _BusinessFloatingNavigationBar(
+          selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+          sections: _primarySections,
+          onSelected: (index) => _selectSection(_primarySections[index]),
+        ),
+      ),
+    );
+  }
+}
+
+class _BusinessFloatingNavigationBar extends StatelessWidget {
+  const _BusinessFloatingNavigationBar({
+    required this.selectedIndex,
+    required this.sections,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final List<BusinessSection> sections;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: SizedBox(
+        height: 64,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(44),
+                boxShadow: [
+                  BoxShadow(
+                    color: SubberryColors.ink.withValues(alpha: .10),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
                   ),
-              ],
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(44),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: SubberryColors.paper.withValues(alpha: .82),
+                      borderRadius: BorderRadius.circular(44),
+                      border: Border.all(
+                        color: SubberryColors.paper.withValues(alpha: .72),
+                      ),
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: Row(
+                        children: List.generate(sections.length, (index) {
+                          final section = sections[index];
+                          final selected = selectedIndex == index;
+                          return Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected: selected,
+                              label: section.label,
+                              onTap: () => onSelected(index),
+                              child: InkWell(
+                                onTap: () => onSelected(index),
+                                borderRadius: BorderRadius.circular(24),
+                                excludeFromSemantics: true,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 7,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 240,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        width: 44,
+                                        height: 30,
+                                        decoration: BoxDecoration(
+                                          color: selected
+                                              ? SubberryColors.selection
+                                              : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                        ),
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          transitionBuilder:
+                                              (child, animation) =>
+                                                  ScaleTransition(
+                                                    scale: animation,
+                                                    child: child,
+                                                  ),
+                                          child: Icon(
+                                            section.icon,
+                                            key: ValueKey(
+                                              '${section.name}-$selected',
+                                            ),
+                                            size: 21,
+                                            weight: 700,
+                                            color: selected
+                                                ? SubberryColors.action
+                                                : SubberryColors.muted,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      AnimatedDefaultTextStyle(
+                                        duration: const Duration(
+                                          milliseconds: 180,
+                                        ),
+                                        style: TextStyle(
+                                          color: selected
+                                              ? SubberryColors.action
+                                              : SubberryColors.muted,
+                                          fontFamily: 'Inter',
+                                          fontSize: 10,
+                                          fontWeight: selected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                        child: Text(
+                                          section.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

@@ -15,6 +15,7 @@ import 'package:sub_berry_app/main.dart';
 import 'package:sub_berry_app/models/business_application.dart';
 import 'package:sub_berry_app/models/business_access.dart';
 import 'package:sub_berry_app/models/business_kyc.dart';
+import 'package:sub_berry_app/models/business_logo.dart';
 import 'package:sub_berry_app/models/business_management.dart';
 import 'package:sub_berry_app/screens/account_screens.dart';
 import 'package:sub_berry_app/screens/business_dashboard_screen.dart';
@@ -297,7 +298,7 @@ void main() {
         home: BusinessOnboardingScreen(
           resolution: resolution,
           editingProfile: true,
-          onSubmit: (_, _, _) async => throw StateError('Unexpected submit'),
+          onSubmit: (_, _, _, _) async => throw StateError('Unexpected submit'),
           onRefresh: () async => resolution,
           onApproved: () async {},
           onSignOut: () {},
@@ -406,96 +407,47 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Create membership'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Create Membership'), findsOneWidget);
-    expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Membership details'), findsOneWidget);
-    expect(find.text('Level-up requirements'), findsOneWidget);
-    final purchaseHeading = find.text('Minimum purchases');
-    final billHeading = find.text('Minimum bill amount (₹)');
-    expect(
-      tester.getTopLeft(billHeading).dy,
-      greaterThan(tester.getTopLeft(purchaseHeading).dy),
-    );
-    tester.view.physicalSize = const Size(1024, 1100);
-    await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(billHeading).dx,
-      greaterThan(tester.getTopLeft(purchaseHeading).dx),
-    );
-    tester.view.physicalSize = const Size(393, 852);
-    await tester.pumpAndSettle();
-    final validity = find.byKey(const ValueKey('Validity duration'));
-    final minimum = find.byKey(
-      const ValueKey('Minimum Purchases for Level-up'),
-    );
-    expect(tester.widget<TextFormField>(validity).controller?.text, '1');
-    final minimumInput = find.descendant(
-      of: minimum,
-      matching: find.byType(EditableText),
-    );
-    expect(tester.widget<EditableText>(minimumInput).controller.text, isEmpty);
-    expect(tester.widget<EditableText>(minimumInput).readOnly, isFalse);
-    expect(find.text('Branch'), findsNothing);
+    expect(find.text('Allowed range: ₹99–₹499'), findsOneWidget);
 
+    final fee = find.byKey(const ValueKey('Membership Fee (Annual)'));
     final preview = find.widgetWithText(OutlinedButton, 'Preview');
-    final previewPosition = tester.getCenter(preview);
-    await tester.ensureVisible(billHeading);
-    await tester.pumpAndSettle();
-    expect(tester.getCenter(preview), previewPosition);
-    await tester.tap(preview);
-    await tester.pumpAndSettle();
-    expect(find.text('Enter a membership name.').hitTestable(), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Reset to Previous Level'), findsOneWidget);
-
-    for (final (label, value) in [
-      ('Membership Name', 'Weekend rewards'),
-      ('Base Price (₹)', '299.50'),
-      ('Minimum Purchases for Level-up', '3'),
-      ('Level-up duration', '90'),
-      ('Minimum Bill Amount (₹)', '500'),
-      ('Description (optional)', 'Weekend visits'),
-    ]) {
-      await tester.enterText(find.byKey(ValueKey(label)), value);
-    }
-    expect(find.text('Discount Percentage'), findsNothing);
-    expect(find.text('Membership Expiry Rule'), findsNothing);
-    for (final (label, option) in [
-      ('Validity unit', 'Years'),
-      ('Level-up period unit', 'Days'),
-    ]) {
-      final field = find.byKey(ValueKey(label));
-      await tester.ensureVisible(field);
-      await tester.tap(field);
-      await tester.pumpAndSettle();
-      if (label == 'Validity unit') {
-        expect(find.text('Days'), findsNothing);
-      }
-      await tester.tap(find.text(option).last);
-      await tester.pumpAndSettle();
-    }
-    final availability = find.text('Membership Availability');
-    await tester.ensureVisible(availability);
-    await tester.tap(availability);
-    await tester.pumpAndSettle();
-    await tester.tap(availability);
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(preview);
-    await tester.tap(preview);
-    await tester.pumpAndSettle();
-    expect(find.text('Base price ₹299.50'), findsOneWidget);
-    expect(find.text('Minimum bill ₹500'), findsOneWidget);
-    expect(
-      find.text('Level-up failure: Reset to Previous Level'),
-      findsOneWidget,
-    );
-    expect(find.text('3 minimum purchases to level up'), findsOneWidget);
-    expect(find.text('Hyderabad'), findsNothing);
-    await tester.tap(find.text('Close preview'));
-    await tester.pumpAndSettle();
-
     final create = find.widgetWithText(FilledButton, 'Create Membership');
-    await tester.ensureVisible(create);
+    const rangeError = 'Enter a fee in the ₹99–₹499 range.';
+    await tester.enterText(
+      find.byKey(const ValueKey('Minimum Purchase Amount')),
+      '500',
+    );
+
+    await tester.enterText(fee, '98.99');
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(find.text(rangeError).hitTestable(), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+
+    await tester.enterText(fee, '499.01');
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text(rangeError).hitTestable(), findsOneWidget);
+    expect(repository.attempts, isEmpty);
+
+    await tester.enterText(fee, '99');
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('₹99 / year'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close preview'));
+    await tester.pumpAndSettle();
+
+    final availability = find.byType(Switch);
+    await tester.ensureVisible(availability);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(availability).value, isTrue);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.tap(availability);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(availability).value, isFalse);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(repository.attempts, hasLength(1));
@@ -512,80 +464,38 @@ void main() {
       find.text('Could not save this membership. Please try again.'),
       findsOneWidget,
     );
-    await tester.ensureVisible(create);
     await tester.tap(create);
     await tester.pumpAndSettle();
-
     expect(repository.attempts, hasLength(2));
     expect(repository.attempts.toSet(), hasLength(1));
-    expect(repository.records.single.data, {
-      'planType': purchaseMembershipPlanType,
-      'name': 'Weekend rewards',
-      'basePricePaise': 29950,
-      'validity': {'value': 1, 'unit': 'years'},
-      'minimumPurchases': 3,
-      'levelUpPeriod': {'value': 90, 'unit': 'days'},
-      'minimumBillPaise': 50000,
-      'failureRule': 'returnToPreviousLevel',
-      'description': 'Weekend visits',
-      'branches': ['Hyderabad'],
-      'enabled': true,
-    });
-    final customerBusiness = Business.fromFirestore(
-      id: 'business-1',
-      data: const {},
-      plans: [repository.records.single.data],
-    );
-    expect(customerBusiness.membershipPlans, isEmpty);
-    expect(customerBusiness.hasNestedPlans, isFalse);
-    expect(create, findsNothing);
-    expect(find.text('Weekend rewards'), findsOneWidget);
-    expect(find.text('Base price ₹299.50'), findsOneWidget);
-    expect(find.text('Validity 1 year'), findsOneWidget);
-    expect(find.text('3 minimum purchases to level up'), findsOneWidget);
-    expect(find.text('Up to 90 days to level up'), findsOneWidget);
-    expect(find.text('Minimum bill ₹500'), findsOneWidget);
-    expect(find.text('Available'), findsOneWidget);
-    expect(find.text('Membership created.'), findsOneWidget);
+    expect(repository.records.single.data['basePricePaise'], 9900);
+    expect(repository.records.single.data['enabled'], isFalse);
+    expect(find.text('Unavailable'), findsOneWidget);
 
     await tester.pumpWidget(plans(const ValueKey(2)));
     await tester.pumpAndSettle();
-    expect(find.text('Weekend rewards'), findsOneWidget);
-    final edit = find.descendant(
-      of: find.widgetWithText(Card, 'Weekend rewards'),
-      matching: find.widgetWithText(TextButton, 'Edit'),
-    );
+    final edit = find.widgetWithText(TextButton, 'Edit');
     await tester.ensureVisible(edit);
     await tester.tap(edit);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Edit Membership'), findsOneWidget);
-    expect(tester.widget<EditableText>(minimumInput).controller.text, '3');
-    await tester.enterText(minimum, '5');
-    await tester.enterText(
-      find.byKey(const ValueKey('Description (optional)')),
-      'Updated weekend visits',
-    );
-    final save = find.widgetWithText(FilledButton, 'Save Membership');
-    await tester.ensureVisible(save);
-    await tester.tap(save);
+    expect(tester.widget<TextFormField>(fee).controller?.text, '99');
+    await tester.enterText(fee, '499');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    expect(find.text('Updated weekend visits'), findsOneWidget);
-    expect(repository.records.single.data['minimumPurchases'], 5);
-    expect(repository.records.single.id, repository.attempts.first);
+    await tester.ensureVisible(availability);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(availability).value, isFalse);
+    await tester.tap(availability);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Save Membership'));
+    await tester.pumpAndSettle();
+    expect(repository.records.single.data['basePricePaise'], 49900);
+    expect(repository.records.single.data['enabled'], isTrue);
+    expect(find.text('Available'), findsOneWidget);
     expect(repository.attempts, hasLength(3));
     expect(repository.attempts.toSet(), hasLength(1));
-
-    final checkLevelUp = find.text('Check level-up');
-    await tester.ensureVisible(checkLevelUp);
-    await tester.tap(checkLevelUp);
-    await tester.pumpAndSettle();
-    expect(find.text('Level-up eligibility'), findsOneWidget);
-    expect(find.text('Fixture Customer'), findsOneWidget);
-    expect(find.text('Not eligible'), findsOneWidget);
-    expect(
-      find.text('4 of 5 qualifying purchases within the time limit'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('membership cards expand and collapse in Plans tracking', (
@@ -2172,6 +2082,7 @@ class _FakeBusinessWorkspaceAuthGateway extends _FakeAuthGateway
     required String operatingAddress,
     required Map<BusinessKycKind, BusinessKycDocument> documents,
     required Map<String, String> kycDetails,
+    BusinessLogo? logo,
     String? gstin,
     bool profileUpdate = false,
   }) async {

@@ -20,7 +20,6 @@ class MembershipPaymentResultScreen extends StatelessWidget {
     this.onRetry,
     this.onCheckStatus,
     this.onBackToCheckout,
-    this.isBasicSubscription = false,
   });
 
   final MembershipPaymentResult result;
@@ -36,16 +35,13 @@ class MembershipPaymentResultScreen extends StatelessWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onCheckStatus;
   final VoidCallback? onBackToCheckout;
-  final bool isBasicSubscription;
 
   @override
   Widget build(BuildContext context) {
     final successful = result == MembershipPaymentResult.successful;
     final failed = result == MembershipPaymentResult.failed;
     final title = successful
-        ? (isBasicSubscription
-              ? 'Subscription Successful!'
-              : 'Payment Successful')
+        ? 'Payment Successful'
         : failed
         ? 'Payment Failed'
         : 'Payment Pending';
@@ -55,9 +51,9 @@ class MembershipPaymentResultScreen extends StatelessWidget {
         ? Icons.error_rounded
         : Icons.hourglass_top_rounded;
     final color = successful
-        ? SubberryColors.action
+        ? SubberryColors.success
         : failed
-        ? SubberryColors.ink
+        ? SubberryColors.error
         : SubberryColors.action;
 
     return Scaffold(
@@ -102,19 +98,15 @@ class MembershipPaymentResultScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 24),
                   if (successful) ...[
-                    if (!isBasicSubscription) ...[
-                      FilledButton(
-                        onPressed: onViewSubscriptions,
-                        child: const Text('View My Subscriptions'),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                    FilledButton(
+                      onPressed: onViewSubscriptions,
+                      child: const Text('View My Subscriptions'),
+                    ),
+                    const SizedBox(height: 10),
                     OutlinedButton(
                       onPressed: onContinueShopping,
                       child: Text(
-                        isBasicSubscription
-                            ? 'Back to Home'
-                            : 'Continue Shopping',
+                        'Continue Shopping',
                       ),
                     ),
                   ] else ...[

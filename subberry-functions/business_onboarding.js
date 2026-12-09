@@ -17,6 +17,11 @@ const ADMIN_REVIEW_ROLES = new Set([
   "Super Admin",
   "Business Verification Admin",
 ]);
+const maxLogoBytes = 2 * 1024 * 1024;
+const logoFormats = [
+  {contentType: "image/jpeg", extension: "jpg", signature: Buffer.from([0xff, 0xd8, 0xff])},
+  {contentType: "image/png", extension: "png", signature: Buffer.from("89504e470d0a1a0a", "hex")},
+];
 
 function requireUid(request) {
   const uid = request.auth?.uid;
@@ -56,6 +61,54 @@ function registrationField(data, field, maxLength, required = true) {
     );
   }
   return normalized;
+}
+
+function parseBusinessLogo(input) {
+  if (input == null) return null;
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new HttpsError("invalid-argument", "Choose a valid business logo image.");
+  }
+  const name = registrationField(input, "name", 120);
+  const encoded = input.bytes;
+  if (typeof encoded !== "string" || !encoded ||
+      encoded.length > Math.ceil(maxLogoBytes / 3) * 4) {
+    throw new HttpsError("invalid-argument", "Upload a JPG or PNG logo up to 2 MB.");
+  }
+  const bytes = Buffer.from(encoded, "base64");
+  const format = logoFormats.find(({signature}) =>
+    bytes.length > signature.length && bytes.subarray(0, signature.length).equals(signature),
+  );
+  if (!format || bytes.length > maxLogoBytes || bytes.toString("base64") !== encoded) {
+    throw new HttpsError("invalid-argument", "Upload a valid JPG or PNG logo up to 2 MB.");
+  }
+  return {name, bytes, ...format};
+}
+
+async function saveBusinessLogo(uid, logo) {
+  if (!logo) return null;
+  const bucket = getStorage().bucket();
+  const token = randomUUID();
+  const path = `business-logos/${encodeURIComponent(uid)}/${randomUUID()}.${logo.extension}`;
+  const file = bucket.file(path);
+  try {
+    await file.save(logo.bytes, {
+      resumable: false,
+      preconditionOpts: {ifGenerationMatch: 0},
+      metadata: {
+        contentType: logo.contentType,
+        cacheControl: "public, max-age=31536000, immutable",
+        metadata: {firebaseStorageDownloadTokens: token},
+      },
+    });
+  } catch {
+    throw new HttpsError("unavailable", "Could not store your business logo. Please try again.");
+  }
+  const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+  return {
+    path,
+    url,
+    remove: () => file.delete({ignoreNotFound: true}),
+  };
 }
 
 function parseBusinessRegistration(data) {
@@ -234,6 +287,7 @@ function publicBusinessData(data, application = {}) {
     contactEmail: data.contactEmail ?? "",
     phone: data.phone ?? "",
     address: data.address ?? "",
+    imageUrl: data.imageUrl ?? "",
     ownerName: application.ownerName ?? "",
     registeredAddress: application.registeredAddress ?? "",
     gstin: application.gstin ?? "",
@@ -337,6 +391,7 @@ function businessApplicationData(businessId, business, application = {}) {
     contactEmail: application.ownerEmail ?? business.contactEmail ?? "",
     phone: business.phone ?? "",
     address: business.address ?? "",
+    imageUrl: business.imageUrl ?? "",
     ownerName: application.ownerName ?? "",
     registeredAddress: application.registeredAddress ?? "",
     gstin: application.gstin ?? "",
@@ -652,6 +707,7 @@ async function viewBusinessKycDocument(request) {
 async function registerBusinessApplication(request) {
   const uid = requireUid(request);
   const registration = parseBusinessRegistration(request.data);
+  const logo = parseBusinessLogo(request.data.logo);
   const {bankDetails, ...kycDetails} = parseKycDetails(request.data.kycDetails) ?? {};
   const profileUpdate = request.data.profileUpdate === true;
   const revision = randomUUID();
@@ -685,6 +741,13 @@ async function registerBusinessApplication(request) {
       : db.collection("businesses").doc();
 
   const kyc = await saveKycDocuments(uid, documents);
+  let savedLogo;
+  try {
+    savedLogo = await saveBusinessLogo(uid, logo);
+  } catch (error) {
+    await kyc.remove();
+    throw error;
+  }
   const result = await db.runTransaction(async (transaction) => {
     const [mappingSnapshot, reservation] = await Promise.all([
       transaction.get(mappingRef),
@@ -758,6 +821,12 @@ async function registerBusinessApplication(request) {
         );
       }
     }
+    if (!savedLogo && !businessSnapshot.get("imageUrl")) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Upload a business logo before submitting your registration.",
+      );
+    }
 
     transaction.set(
       businessRef,
@@ -768,6 +837,7 @@ async function registerBusinessApplication(request) {
         contactEmail: registration.contactEmail,
         phone: registration.phone,
         address: registration.address,
+        ...(savedLogo ? {imageUrl: savedLogo.url, logoPath: savedLogo.path} : {}),
         ownerName: FieldValue.delete(),
         ownerEmail: FieldValue.delete(),
         registeredAddress: FieldValue.delete(),
@@ -858,7 +928,10 @@ async function registerBusinessApplication(request) {
   }).catch(async (error) => {
     // A domain rejection aborts the transaction. Keep files on ambiguous
     // infrastructure errors in case Firestore already committed the links.
-    if (error instanceof HttpsError) await kyc.remove();
+    if (error instanceof HttpsError) {
+      await kyc.remove();
+      await savedLogo?.remove();
+    }
     throw error;
   });
   return workspaceResponse(
@@ -1026,6 +1099,7 @@ module.exports = {
   businessApplicationData,
   businessReviewStatus,
   parseBusinessRegistration,
+  parseBusinessLogo,
   parseKycDetails,
   savedOwnerKycDetails,
   savedOwnerKycDocuments,

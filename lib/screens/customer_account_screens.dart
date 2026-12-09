@@ -3,14 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 
-import '../config/demo_payment_config.dart';
 import '../data/mock_data.dart';
 import '../design/subberry_theme.dart';
 import '../services/firestore_repository.dart';
 import '../widgets/brand_components.dart';
-import 'demo_payment_screens.dart';
 
 String _customerMoney(num amount) => '₹${amount.round()}';
 
@@ -48,9 +45,9 @@ String _customerRecordValue(Object? value) {
 }
 
 const _businessCustomerActionDeniedMessage =
-    'Basic Membership and customer discounts are for customer accounts. Business accounts are exempt.';
+    'Customer discounts are available only to customer accounts.';
 const _customerActionUnavailableMessage =
-    'Basic Membership is only available to customer accounts. This Firebase account is linked to a Subberry business. If this is incorrect, contact support to review its business access.';
+    'Customer discounts are available only to customer accounts. This Firebase account is linked to a Subberry business. If this is incorrect, contact support to review its business access.';
 
 enum CustomerQuickLink {
   subscriptions,
@@ -58,7 +55,6 @@ enum CustomerQuickLink {
   transactions,
   membership,
   discounts,
-  basicSubscription,
 }
 
 enum _SubscriptionState { active, pastDue, pending, cancelled, expired }
@@ -877,7 +873,6 @@ class CustomerDiscountsScreen extends StatefulWidget {
     this.customerEmail,
     this.customerPhone,
     this.onSignInRequired,
-    this.autoStartSubscription = false,
     this.isBusinessAccount = false,
   });
 
@@ -887,7 +882,6 @@ class CustomerDiscountsScreen extends StatefulWidget {
   final String? customerEmail;
   final String? customerPhone;
   final VoidCallback? onSignInRequired;
-  final bool autoStartSubscription;
   final bool isBusinessAccount;
 
   @override
@@ -897,16 +891,10 @@ class CustomerDiscountsScreen extends StatefulWidget {
 
 class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
   var _selectedState = _DiscountState.available;
-  final Razorpay _razorpay = Razorpay();
   List<_CustomerDiscount> _discounts = const [];
   Map<String, Map<String, dynamic>> _redemptions = const {};
   bool _loadingDiscounts = true;
-  bool _startingPayment = false;
-  bool _checkoutInProgress = false;
-  bool _paymentCallbackInProgress = false;
   String? _discountLoadError;
-  String? _pendingOrderId;
-  final Set<String> _verifiedPaymentIds = <String>{};
   Stream<FirestoreDocument?>? _subscriptionStream;
   Stream<List<FirestoreDocument>>? _businessMembershipStream;
   Stream<List<FirestoreDocument>>? _redemptionStream;
@@ -915,18 +903,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
   void initState() {
     super.initState();
     _bindCustomerStreams();
-    _razorpay
-      ..on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess)
-      ..on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentFailure)
-      ..on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
     _loadDiscounts();
-    if (widget.autoStartSubscription &&
-        widget.customerId != null &&
-        !widget.isBusinessAccount) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startSubscription();
-      });
-    }
   }
 
   @override
@@ -940,14 +917,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
 
   void _bindCustomerStreams() {
     final customerId = widget.customerId;
-    _subscriptionStream =
-        customerId == null ||
-            widget.isBusinessAccount ||
-            !widget.autoStartSubscription
-        ? null
-        : FirestoreRepository.instance.watchCustomerBasicSubscription(
-            customerId,
-          );
+    _subscriptionStream = null;
     _redemptionStream = customerId == null || widget.isBusinessAccount
         ? null
         : FirestoreRepository.instance.watchCustomerDiscountRedemptions(
@@ -995,12 +965,6 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
       return _customerActionUnavailableMessage;
     }
     return error.message?.trim().isNotEmpty == true ? error.message! : fallback;
-  }
-
-  @override
-  void dispose() {
-    _razorpay.clear();
-    super.dispose();
   }
 
   Future<void> _loadDiscounts() async {
@@ -1094,10 +1058,6 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
               stream: _redemptionStream,
               builder: (context, redemptionSnapshot) {
                 _updateRedemptions(redemptionSnapshot.data ?? const []);
-                final subscription = subscriptionSnapshot.data?.data;
-                final subscriptionActive =
-                    !widget.isBusinessAccount &&
-                    isActiveBasicMembership(subscription);
                 final now = DateTime.now();
                 final eligibleBusinesses = <String>{
                   for (final record
@@ -1149,17 +1109,8 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                             ),
                           ),
                           const SizedBox(height: 15),
-                          if (widget.autoStartSubscription)
-                            _membershipPanel(
-                              subscription: subscription,
-                              active: subscriptionActive,
-                              isLoading:
-                                  widget.customerId != null &&
-                                  subscriptionSnapshot.connectionState ==
-                                      ConnectionState.waiting,
-                              statusError: subscriptionSnapshot.hasError,
-                            ),
-                          if (widget.autoStartSubscription &&
+                          const SizedBox.shrink(),
+                          if (false &&
                               widget.customerId != null &&
                               subscriptionSnapshot.hasError)
                             Padding(
@@ -1416,6 +1367,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
     );
   }
 
+  /* Removed customer Basic Membership checkout and verification flow.
   Widget _membershipBenefit(String label) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -1746,7 +1698,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                 onPressed: widget.onSignInRequired,
                 style: FilledButton.styleFrom(
                   backgroundColor: SubberryColors.accent,
-                  foregroundColor: SubberryColors.ink,
+                  foregroundColor: SubberryColors.paper,
                 ),
                 child: const Text('Sign in to subscribe · ₹100'),
               ),
@@ -1790,7 +1742,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                     : () => _startSubscription(renew: wasActivated),
                 style: FilledButton.styleFrom(
                   backgroundColor: SubberryColors.accent,
-                  foregroundColor: SubberryColors.ink,
+                  foregroundColor: SubberryColors.paper,
                 ),
                 child: _startingPayment
                     ? const SizedBox(
@@ -2118,6 +2070,8 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
     );
   }
 
+  */
+
   Future<void> _requestRedemption(_CustomerDiscount discount) async {
     if (widget.isBusinessAccount) {
       _showMessage(_customerActionUnavailableMessage);
@@ -2261,7 +2215,7 @@ class _CustomerDiscountsScreenState extends State<CustomerDiscountsScreen> {
                 const SizedBox(height: 12),
                 Text(
                   widget.isBusinessAccount
-                      ? 'Business accounts do not pay the customer Basic Membership fee. Customer discounts require a separate customer account.'
+                      ? 'Customer discounts require a separate customer account.'
                       : 'Join this business membership to unlock its discounts.',
                   style: TextStyle(
                     color: SubberryColors.action,

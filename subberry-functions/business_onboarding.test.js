@@ -6,6 +6,7 @@ const {
   businessReviewStatus,
   hasBusinessReviewAdminClaims,
   parseBusinessRegistration,
+  parseBusinessLogo,
   parseKycDetails,
   publicBusinessData,
   registrationDetailsWithFallback,
@@ -93,6 +94,21 @@ test("business registration validates required contact and GSTIN values", () => 
   );
 });
 
+test("business logo accepts only small PNG or JPG image data", () => {
+  const png = Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    Buffer.from("logo"),
+  ]).toString("base64");
+  const logo = parseBusinessLogo({name: "my-logo.png", bytes: png});
+  assert.equal(logo.contentType, "image/png");
+  assert.equal(logo.extension, "png");
+  assert.equal(parseBusinessLogo(undefined), null);
+  assert.throws(
+    () => parseBusinessLogo({name: "logo.txt", bytes: Buffer.from("text").toString("base64")}),
+    /valid JPG or PNG/,
+  );
+});
+
 test("published legacy businesses remain operational while pending and rejected are gated", () => {
   assert.equal(businessReviewStatus({published: true}), "approved");
   assert.equal(
@@ -132,6 +148,7 @@ test("public business data does not expose stored legal or owner fields", () => 
   });
 
   assert.equal(publicData.name, "Hyderabad Pet Care");
+  assert.equal(publicData.imageUrl, "");
   assert.equal(publicData.ownerName, "");
   assert.equal(publicData.registeredAddress, "");
   assert.equal(publicData.gstin, "");

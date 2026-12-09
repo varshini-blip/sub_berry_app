@@ -28,7 +28,6 @@ class MembershipPlansScreen extends StatefulWidget {
     this.onViewMyMembership,
     this.embedded = false,
     this.onProceedToCheckout,
-    this.showBusinessBasicSubscription = false,
     this.onBusinessSubscriptionActiveChanged,
   });
 
@@ -45,7 +44,6 @@ class MembershipPlansScreen extends StatefulWidget {
   final VoidCallback? onViewMyMembership;
   final bool embedded;
   final VoidCallback? onProceedToCheckout;
-  final bool showBusinessBasicSubscription;
   final ValueChanged<bool>? onBusinessSubscriptionActiveChanged;
 
   @override
@@ -226,12 +224,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
               plans: planRecords,
             );
             final configuredPlans = plansFor(businessWithPlans);
-            final plans =
-                widget.expectedCartItem?.planId == businessBasicPlanRecord.id
-                ? configuredPlans
-                      .where((plan) => plan.id == businessBasicPlanRecord.id)
-                      .toList()
-                : configuredPlans;
+            final plans = configuredPlans;
             final enabledPlanCount = planRecords
                 .where((record) => record['enabled'] == true)
                 .length;
@@ -556,15 +549,6 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
     await _addSelectedPlanToCart(proceedToCheckout: true);
   }
 
-  Future<void> addBusinessBasicToCart({bool proceedToCheckout = false}) async {
-    if (_isLoadingPlans || _planLoadError != null) {
-      _showCartMessage(_planLoadErrorMessage);
-      return;
-    }
-    setState(() => _selectedPlanId = businessBasicPlanRecord.id);
-    await _addSelectedPlanToCart(proceedToCheckout: proceedToCheckout);
-  }
-
   Future<void> _selectAndAddPlan(String planId) async {
     setState(() => _selectedPlanId = planId);
     await _addSelectedPlanToCart();
@@ -589,11 +573,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
     final shouldOpenCart = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          widget.showBusinessBasicSubscription
-              ? 'Added to Cart!'
-              : 'Cart updated',
-        ),
+        title: const Text('Cart updated'),
         content: Text(message),
         actions: [
           TextButton(
@@ -734,22 +714,13 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
   }
 
   Widget _buildEmbeddedCustomerPlanList(BuildContext context) {
-    final showBasic = widget.showBusinessBasicSubscription;
-    final isSubscribed =
-        _eligibilityResult.status ==
-        MembershipEligibilityStatus.activeMembership;
-    if (showBasic && isSubscribed) {
-      return const SizedBox.shrink();
-    }
-    final displayedPlans = showBasic
-        ? _plans.where((plan) => plan.id == businessBasicPlanRecord.id)
-        : _availablePlans;
+    final displayedPlans = _availablePlans;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 22),
         Text(
-          showBasic ? 'Subscription' : 'Membership plans',
+          'Membership plans',
           style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
@@ -788,9 +759,9 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
             style: const TextStyle(color: SubberryColors.muted),
           )
         else ...[
-          if (_hasDemoPlans && !showBasic) _demoPlansBanner(),
+          if (_hasDemoPlans) _demoPlansBanner(),
           for (final plan in displayedPlans)
-            if (showBasic)
+            if (false)
               ListTile(
                 title: Text(plan.name),
                 subtitle: Text(
@@ -800,6 +771,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
             else
               _InlineMembershipPlanCard(
                 plan: plan,
+                businessLogoUrl: widget.business.imageUrl,
                 selected: plan.id == _selectedPlanId,
                 eligible:
                     _eligibilityForPlan(plan).canPurchase &&
@@ -908,6 +880,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: _MembershipPlanCard(
                 plan: plan,
+                businessLogoUrl: widget.business.imageUrl,
                 selected: plan.id == _selectedPlanId,
                 monthlyPrice: monthlyPrice,
                 onTap: () => setState(() => _selectedPlanId = plan.id),
@@ -941,9 +914,17 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
     padding: const EdgeInsets.fromLTRB(22, 12, 22, 104),
     children: [
       if (_hasDemoPlans) _demoPlansBanner(),
-      Text(
-        widget.business.name,
-        style: Theme.of(context).textTheme.headlineMedium,
+      Row(
+        children: [
+          _BusinessLogo(imageUrl: widget.business.imageUrl, size: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              widget.business.name,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+          ),
+        ],
       ),
       MembershipEligibilityNotice(
         result: _eligibilityResult,
@@ -1045,6 +1026,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: _MembershipPlanCard(
               plan: plan,
+              businessLogoUrl: widget.business.imageUrl,
               selected: plan.id == _selectedPlanId,
               monthlyPrice: demoMonthlyPrice,
               onTap: () => setState(() => _selectedPlanId = plan.id),
@@ -1061,6 +1043,7 @@ class MembershipPlansScreenState extends State<MembershipPlansScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: _MembershipPlanCard(
               plan: plan,
+              businessLogoUrl: widget.business.imageUrl,
               selected: plan.id == _selectedPlanId,
               monthlyPrice: actualMonthlyPrice,
               onTap: () => setState(() => _selectedPlanId = plan.id),
@@ -1116,15 +1099,7 @@ class _SubscriptionBusinessSummary extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: SubberryColors.selection,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(business.icon, color: SubberryColors.action, size: 23),
-          ),
+          _BusinessLogo(imageUrl: business.imageUrl, size: 56),
           const SizedBox(width: 13),
           Expanded(
             child: Column(
@@ -1277,6 +1252,7 @@ class _CartSubscriptionPlanCard extends StatelessWidget {
 class _InlineMembershipPlanCard extends StatelessWidget {
   const _InlineMembershipPlanCard({
     required this.plan,
+    required this.businessLogoUrl,
     required this.selected,
     required this.eligible,
     required this.onSelect,
@@ -1284,6 +1260,7 @@ class _InlineMembershipPlanCard extends StatelessWidget {
   });
 
   final MembershipPlan plan;
+  final String businessLogoUrl;
   final bool selected;
   final bool eligible;
   final VoidCallback onSelect;
@@ -1308,6 +1285,8 @@ class _InlineMembershipPlanCard extends StatelessWidget {
             onTap: onSelect,
             child: Row(
               children: [
+                _BusinessLogo(imageUrl: businessLogoUrl, size: 34),
+                const SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     plan.name,
@@ -1424,12 +1403,14 @@ class _InlineMembershipPlanCard extends StatelessWidget {
 class _MembershipPlanCard extends StatelessWidget {
   const _MembershipPlanCard({
     required this.plan,
+    required this.businessLogoUrl,
     required this.selected,
     required this.monthlyPrice,
     required this.onTap,
   });
 
   final MembershipPlan plan;
+  final String businessLogoUrl;
   final bool selected;
   final int? monthlyPrice;
   final VoidCallback onTap;
@@ -1450,27 +1431,18 @@ class _MembershipPlanCard extends StatelessWidget {
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: selected ? SubberryColors.surface : SubberryColors.paper,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(SubberryStyles.cardRadius),
           border: Border.all(
             color: selected ? SubberryColors.action : SubberryColors.line,
             width: selected ? 1.5 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: SubberryColors.ink.withValues(
-                alpha: selected ? .08 : .035,
-              ),
-              blurRadius: selected ? 19 : 12,
-              offset: const Offset(0, 6),
-            ),
-          ],
         ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(SubberryStyles.cardRadius),
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(SubberryStyles.cardRadius),
             child: Padding(
               padding: const EdgeInsets.all(17),
               child: Column(
@@ -1478,6 +1450,8 @@ class _MembershipPlanCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
+                      _BusinessLogo(imageUrl: businessLogoUrl, size: 34),
+                      const SizedBox(width: 10),
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
                         width: 21,
@@ -1654,6 +1628,35 @@ class _MembershipPlanCard extends StatelessWidget {
   }
 }
 
+class _BusinessLogo extends StatelessWidget {
+  const _BusinessLogo({required this.imageUrl, required this.size});
+
+  final String imageUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * .24),
+    child: SizedBox(
+      width: size,
+      height: size,
+      child: imageUrl.trim().isEmpty
+          ? const ColoredBox(
+              color: SubberryColors.surface,
+              child: Icon(Icons.storefront_outlined, color: SubberryColors.action),
+            )
+          : Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const ColoredBox(
+                color: SubberryColors.surface,
+                child: Icon(Icons.storefront_outlined, color: SubberryColors.action),
+              ),
+            ),
+    ),
+  );
+}
+
 class _SubscribeBar extends StatelessWidget {
   const _SubscribeBar({required this.label, required this.onTap});
 
@@ -1666,13 +1669,7 @@ class _SubscribeBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 11, 22, 9),
       decoration: BoxDecoration(
         color: SubberryColors.paper,
-        boxShadow: [
-          BoxShadow(
-            color: SubberryColors.ink.withValues(alpha: .07),
-            blurRadius: 18,
-            offset: const Offset(0, -5),
-          ),
-        ],
+        border: const Border(top: BorderSide(color: SubberryColors.line)),
       ),
       child: SafeArea(
         top: false,

@@ -31,6 +31,7 @@ class BusinessDetailsScreen extends StatefulWidget {
   final VoidCallback? onViewMyMembership;
   final VoidCallback? onOpenCart;
   final VoidCallback? onProceedToCheckout;
+  @Deprecated('Business plans must be created by the business.')
   final bool showBusinessBasicSubscription;
   final bool scrollToMembershipPlans;
 
@@ -150,7 +151,7 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                             SizedBox(width: 9),
                             Expanded(
                               child: Text(
-                                'Eligible exclusive discounts appear in My Discounts after Basic Membership activation.',
+                                'Eligible exclusive discounts appear in My Discounts after joining this business\'s membership.',
                                 style: TextStyle(
                                   color: SubberryColors.ink,
                                   fontSize: 11,
@@ -193,8 +194,6 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                       MembershipPlansScreen(
                         key: _membershipPlansKey,
                         embedded: true,
-                        showBusinessBasicSubscription:
-                            widget.showBusinessBasicSubscription,
                         onBusinessSubscriptionActiveChanged: (active) {
                           if (active != _businessSubscriptionActive) {
                             setState(() => _businessSubscriptionActive = active);
@@ -217,8 +216,7 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: _businessSubscriptionActive &&
-                widget.showBusinessBasicSubscription
+        bottomNavigationBar: _businessSubscriptionActive
             ? null
             : SafeArea(
           top: false,
@@ -229,25 +227,17 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
               child: FilledButton(
                 onPressed: () {
                   final plans = _membershipPlansKey.currentState;
-                  if (widget.showBusinessBasicSubscription) {
-                    plans?.addBusinessBasicToCart(
-                      proceedToCheckout: widget.onProceedToCheckout != null,
-                    );
-                  } else {
-                    plans?.proceedToCheckout();
-                  }
+                  plans?.proceedToCheckout();
                 },
                 style: FilledButton.styleFrom(
                   backgroundColor: SubberryColors.accent,
-                  foregroundColor: SubberryColors.ink,
+                  foregroundColor: SubberryColors.paper,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(17),
                   ),
                 ),
                 child: Text(
-                  widget.showBusinessBasicSubscription
-                      ? 'Subscribe'
-                      : 'Proceed to Payment',
+                  'Proceed to Payment',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,

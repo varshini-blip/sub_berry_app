@@ -284,13 +284,21 @@ class _BusinessVerificationAdminScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              application.name,
-              style: const TextStyle(
-                color: SubberryColors.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                _BusinessLogo(imageUrl: application.imageUrl),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    application.name,
+                    style: const TextStyle(
+                      color: SubberryColors.ink,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
@@ -371,4 +379,32 @@ class _BusinessVerificationAdminScreenState
     final day = date.day.toString().padLeft(2, '0');
     return '${date.year}-$month-$day';
   }
+}
+
+class _BusinessLogo extends StatelessWidget {
+  const _BusinessLogo({required this.imageUrl});
+
+  final String imageUrl;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: imageUrl.trim().isEmpty
+          ? const ColoredBox(
+              color: SubberryColors.surface,
+              child: Icon(Icons.storefront_outlined, color: SubberryColors.action),
+            )
+          : Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const ColoredBox(
+                color: SubberryColors.surface,
+                child: Icon(Icons.storefront_outlined, color: SubberryColors.action),
+              ),
+            ),
+    ),
+  );
 }
