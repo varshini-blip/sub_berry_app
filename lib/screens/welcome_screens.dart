@@ -403,6 +403,7 @@ class AuthScreen extends StatefulWidget {
     this.onGoogleSignInStarted,
     this.onGoogleSignInFinished,
     this.onGoogleAuthenticated,
+    this.onCustomerRegistrationStateChanged,
     this.heading,
     this.subtitle,
     this.business = false,
@@ -419,6 +420,7 @@ class AuthScreen extends StatefulWidget {
   final VoidCallback? onGoogleSignInStarted;
   final ValueChanged<bool>? onGoogleSignInFinished;
   final VoidCallback? onGoogleAuthenticated;
+  final ValueChanged<bool>? onCustomerRegistrationStateChanged;
   final String? heading;
   final String? subtitle;
   final bool business;
@@ -510,6 +512,10 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     await _runAuth('email', () async {
       if (_isRegistering) {
+        final returnToSignIn = !_isBusinessRegistration;
+        if (returnToSignIn) {
+          widget.onCustomerRegistrationStateChanged?.call(true);
+        }
         final onDetails = _isBusinessRegistration
             ? widget.onBusinessRegistrationDetails
             : null;
@@ -526,9 +532,30 @@ class _AuthScreenState extends State<AuthScreen> {
             email: _emailController.text,
             password: _passwordController.text,
           );
+          if (returnToSignIn) {
+            await widget.authService.signOut();
+            if (!mounted) return;
+            setState(() {
+              _isRegistering = false;
+              _passwordController.clear();
+              _confirmPasswordController.clear();
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Account created. Sign in with your email and password.',
+                ),
+              ),
+            );
+            return;
+          }
         } catch (_) {
           onDetails?.call(null);
           rethrow;
+        } finally {
+          if (returnToSignIn) {
+            widget.onCustomerRegistrationStateChanged?.call(false);
+          }
         }
       } else {
         await widget.authService.signInWithEmail(

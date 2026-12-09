@@ -460,8 +460,13 @@ class FirebaseAuthService
     required String password,
   }) async {
     final auth = await _initializedAuth;
+    final normalizedName = name.trim();
+    final normalizedEmail = email.trim();
+    if (normalizedName.isEmpty) {
+      throw const AuthServiceException('Please enter your name.');
+    }
     final credential = await auth.createUserWithEmailAndPassword(
-      email: email.trim(),
+      email: normalizedEmail,
       password: password,
     );
     final user = credential.user;
@@ -470,8 +475,22 @@ class FirebaseAuthService
         'Account creation did not return a user. Please try again.',
       );
     }
-    await user.updateDisplayName(name.trim());
+    await user.updateDisplayName(normalizedName);
     await user.reload();
+    try {
+      await FirebaseFirestore.instance
+          .collection('customers')
+          .doc(user.uid)
+          .set({
+            'displayName': normalizedName,
+            'email': normalizedEmail,
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+    } on Object catch (error, stackTrace) {
+      debugPrint('Could not immediately create the customer profile: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   @override
@@ -714,8 +733,8 @@ class FirebaseAuthService
     return switch (error.code) {
       'invalid-email' => 'That email address doesn’t look right.',
       'user-disabled' => 'This account is currently disabled.',
-      'user-not-found' ||
-      'wrong-password' => 'That email and password don’t match.',
+      'user-not-found' => 'Account not found. Please create an account first',
+      'wrong-password' => 'Invalid email or password. Please try again.',
       'invalid-credential' => switch (provider) {
         'google' =>
           'Google rejected the sign-in credential. Check the Firebase Google '
@@ -723,7 +742,9 @@ class FirebaseAuthService
         'apple' =>
           'Apple rejected the sign-in credential. Check the Firebase Apple '
               'provider and Apple OAuth configuration.',
-        'email' => 'That email and password don’t match.',
+        'email' =>
+          'Check your email and password. If you forgot your password, reset '
+              'it. If you’re new, create an account.',
         _ =>
           'The sign-in credential was rejected. Check the credentials and '
               'provider configuration.',

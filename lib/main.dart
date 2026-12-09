@@ -98,6 +98,8 @@ class _AppFlowState extends State<AppFlow> {
   String? _authSetupError;
   bool _isGuestSession = false;
   bool _googleMobileSetupPending = false;
+  bool _customerRegistrationInProgress = false;
+  bool _suppressRegistrationAuthEvents = false;
   bool _leavingSetup = false;
   ({String name, String mobile})? _businessRegistrationDetails;
   bool _startedBusinessRegistration = false;
@@ -154,6 +156,10 @@ class _AppFlowState extends State<AppFlow> {
 
   void _onAuthStateChanged(bool isAuthenticated) {
     if (!mounted) return;
+    if (_customerRegistrationInProgress || _suppressRegistrationAuthEvents) {
+      if (!isAuthenticated) _suppressRegistrationAuthEvents = false;
+      return;
+    }
 
     if (isAuthenticated) {
       if (_googleMobileSetupPending ||
@@ -185,6 +191,8 @@ class _AppFlowState extends State<AppFlow> {
 
   void _startLogin(_LoginIntent intent) {
     setState(() {
+      _customerRegistrationInProgress = false;
+      _suppressRegistrationAuthEvents = false;
       _businessRegistrationDetails = null;
       _startedBusinessRegistration = false;
       _loginIntent = intent;
@@ -198,6 +206,8 @@ class _AppFlowState extends State<AppFlow> {
   }
 
   void _onAuthenticated() {
+    _customerRegistrationInProgress = false;
+    _suppressRegistrationAuthEvents = false;
     setState(() {
       _isGuestSession = false;
       _guestName = null;
@@ -205,6 +215,11 @@ class _AppFlowState extends State<AppFlow> {
       _stage = _AppStage.resolvingAccess;
     });
     unawaited(_resolveAuthenticatedExperience());
+  }
+
+  void _onCustomerRegistrationStateChanged(bool inProgress) {
+    _customerRegistrationInProgress = inProgress;
+    _suppressRegistrationAuthEvents = !inProgress;
   }
 
   void _onGoogleSignInStarted() {
@@ -642,7 +657,8 @@ class _AppFlowState extends State<AppFlow> {
   Future<void> _syncCustomerProfile({bool recordLastLogin = false}) async {
     if (widget.authService is! FirebaseAuthService) return;
     final customerId = widget.authService.userId;
-    if (customerId == null || !_customerProfileSyncs.add(customerId)) return;
+    if (customerId == null) return;
+    if (!_customerProfileSyncs.add(customerId)) return;
 
     try {
       await FirestoreRepository.instance.saveCustomerProfile(
@@ -658,6 +674,7 @@ class _AppFlowState extends State<AppFlow> {
         );
       }
     } on Object catch (error, stackTrace) {
+      _customerProfileSyncs.remove(customerId);
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
@@ -1267,6 +1284,8 @@ class _AppFlowState extends State<AppFlow> {
             onGoogleSignInStarted: _onGoogleSignInStarted,
             onGoogleSignInFinished: _onGoogleSignInFinished,
             onGoogleAuthenticated: _onGoogleAuthenticated,
+            onCustomerRegistrationStateChanged:
+                _onCustomerRegistrationStateChanged,
             onContinueAsGuest: () => setState(() {
               _accessResolutionGeneration++;
               _businessAccess = const BusinessAccess.none();
