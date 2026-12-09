@@ -306,13 +306,7 @@ class _CartScreenState extends State<CartScreen> {
                                       item,
                                       selection,
                                       onViewMySubscriptions:
-                                          item.planId ==
-                                                  businessBasicPlanRecord.id &&
-                                              widget.onViewBusinessPlans != null
-                                          ? () => widget.onViewBusinessPlans!(
-                                              _cartBusinessForItem(item),
-                                            )
-                                          : widget.onViewMyMembership,
+                                          widget.onViewMyMembership,
                                       onContinueShopping: () =>
                                           _continueShopping(context),
                                     ),
@@ -325,7 +319,7 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                           style: FilledButton.styleFrom(
                             backgroundColor: SubberryColors.accent,
-                            foregroundColor: SubberryColors.ink,
+                            foregroundColor: SubberryColors.paper,
                             elevation: 3,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(18),
@@ -338,13 +332,7 @@ class _CartScreenState extends State<CartScreen> {
                               const SizedBox(width: 10),
                               Flexible(
                                 child: Text(
-                                  items.every(
-                                        (item) =>
-                                            item.planId ==
-                                            businessBasicPlanRecord.id,
-                                      )
-                                      ? 'unlock my Perks'
-                                      : 'Proceed to Checkout',
+                                  'Proceed to Checkout',
                                   textAlign: TextAlign.center,
                                 ),
                               ),
@@ -846,6 +834,7 @@ class _CartItemTile extends StatelessWidget {
     final business = item.business;
     final category = business?.category.trim() ?? '';
     final billingPeriod = item.billingPeriodLabel;
+    final journey = purchaseJourney;
     return Material(
       key: ValueKey('cart-item-${item.businessId}-${item.planId}'),
       color: SubberryColors.paper,
@@ -987,7 +976,7 @@ class _CartItemTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                ?purchaseJourney,
+                if (journey != null) journey,
                 MembershipEligibilityNotice(
                   result: eligibility,
                   businessName: item.businessName,
@@ -1004,12 +993,11 @@ class _CartItemTile extends StatelessWidget {
                   ),
                 Row(
                   children: [
-                    if (item.planId != businessBasicPlanRecord.id)
-                      TextButton.icon(
-                        onPressed: onChangePlan,
-                        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                        label: const Text('Change Plan'),
-                      ),
+                    TextButton.icon(
+                      onPressed: onChangePlan,
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                      label: const Text('Change Plan'),
+                    ),
                     if (item.isTestPlan)
                       const Padding(
                         padding: EdgeInsets.only(left: 8),
@@ -1833,22 +1821,22 @@ class _PaymentStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (label) {
-      'Successful' => SubberryColors.action,
+      'Successful' => SubberryColors.success,
       'Pending' => SubberryColors.muted,
-      'Failed' => SubberryColors.ink,
+      'Failed' => SubberryColors.error,
       _ => SubberryColors.action,
     };
     final background = switch (label) {
-      'Successful' => SubberryColors.selection,
+      'Successful' => SubberryColors.successSurface,
       'Pending' => SubberryColors.surface,
-      'Failed' => SubberryColors.surface,
+      'Failed' => SubberryColors.errorSurface,
       _ => SubberryColors.selection,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(SubberryStyles.controlRadius),
       ),
       child: Text(
         label,

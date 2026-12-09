@@ -291,11 +291,10 @@ class _PaymentMethodSelectionScreenState
                     ),
                   ),
                   const SizedBox(height: 29),
-                  if (widget.item.planId != businessBasicPlanRecord.id) ...[
-                    const _MethodSectionTitle('Recommended'),
-                    const SizedBox(height: 12),
-                    _MethodCard(
-                      children: [
+                  const _MethodSectionTitle('Recommended'),
+                  const SizedBox(height: 12),
+                  _MethodCard(
+                    children: [
                         _PaymentMethodRow(
                           key: const ValueKey('paytm-upi-option'),
                           label: 'Paytm UPI',
@@ -321,19 +320,16 @@ class _PaymentMethodSelectionScreenState
                               _select(MembershipPaymentMethod.phonePeUpi),
                           showDivider: false,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 29),
-                  ],
+                    ],
+                  ),
+                  const SizedBox(height: 29),
                   const _MethodSectionTitle('Cards'),
                   const SizedBox(height: 12),
                   _MethodCard(
                     children: [
                       _PaymentMethodRow(
                         key: const ValueKey('card-option'),
-                        label: widget.item.planId == businessBasicPlanRecord.id
-                            ? 'Pay with a Razorpay test card'
-                            : 'Add credit or debit card',
+                        label: 'Add credit or debit card',
                         logo: const _CardLogo(),
                         trailing: const Text(
                           'ADD',
@@ -371,9 +367,7 @@ class _PaymentMethodSelectionScreenState
                   ],
                   const SizedBox(height: 21),
                   Text(
-                    widget.item.planId == businessBasicPlanRecord.id
-                        ? 'Razorpay is in test mode. Use a Razorpay test card. PhonePe and Google Pay app payments require live mode.'
-                        : 'UPI app availability and recurring authorization are confirmed securely in Razorpay Checkout. Card details and mandate consent are never collected by Subberry.',
+                    'UPI app availability and recurring authorization are confirmed securely in Razorpay Checkout. Card details and mandate consent are never collected by Subberry.',
                     style: const TextStyle(
                       color: SubberryColors.muted,
                       fontSize: 12,
@@ -417,15 +411,8 @@ class _MethodCard extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14),
     decoration: BoxDecoration(
       color: SubberryColors.paper,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(SubberryStyles.cardRadius),
       border: Border.all(color: SubberryColors.line),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x08000000),
-          blurRadius: 16,
-          offset: Offset(0, 5),
-        ),
-      ],
     ),
     child: Column(children: children),
   );

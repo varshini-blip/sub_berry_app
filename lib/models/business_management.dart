@@ -147,6 +147,22 @@ typedef MembershipLevelUpTerms = ({
   LevelUpFailureRule? failureRule,
 });
 
+/// The customer-facing discount rules for a purchase membership.
+///
+/// These are kept separate from [MembershipLevelUpTerms] so memberships made
+/// with the older level-up flow continue to load unchanged.
+typedef MembershipDiscountTerms = ({
+  int basePricePaise,
+  MembershipDuration validity,
+  int minimumBillPaise,
+  num startingDiscountPercent,
+  num maximumDiscountPercent,
+  num discountIncreasePercent,
+  int qualifyingPurchasesPerIncrease,
+  int inactivityPeriodDays,
+  num discountDecreasePercent,
+});
+
 /// Returns each customer's best count in a rolling window of verified purchases.
 Map<String, int> membershipLevelUpPurchaseCounts({
   required String businessId,
@@ -344,6 +360,41 @@ MembershipLevelUpTerms? _readLevelUpTerms(Map<String, dynamic> data) {
   return null;
 }
 
+MembershipDiscountTerms? _readMembershipDiscountTerms(
+  Map<String, dynamic> data,
+) {
+  if (data case {
+    'planType': purchaseMembershipPlanType,
+    'basePricePaise': int basePrice,
+    'minimumBillPaise': int minimumBill,
+    'startingDiscountPercent': num startingDiscount,
+    'maximumDiscountPercent': num maximumDiscount,
+    'discountIncreasePercent': num discountIncrease,
+    'qualifyingPurchasesPerIncrease': int qualifyingPurchases,
+    'inactivityPeriodDays': int inactivityPeriod,
+    'discountDecreasePercent': num discountDecrease,
+  }) {
+    final validity = _membershipDuration(
+      data['validity'],
+      data['validityYears'],
+      MembershipDurationUnit.years,
+    );
+    if (validity == null) return null;
+    return (
+      basePricePaise: basePrice,
+      validity: validity,
+      minimumBillPaise: minimumBill,
+      startingDiscountPercent: startingDiscount,
+      maximumDiscountPercent: maximumDiscount,
+      discountIncreasePercent: discountIncrease,
+      qualifyingPurchasesPerIncrease: qualifyingPurchases,
+      inactivityPeriodDays: inactivityPeriod,
+      discountDecreasePercent: discountDecrease,
+    );
+  }
+  return null;
+}
+
 class BusinessMembershipPlan {
   const BusinessMembershipPlan({
     this.id = '',
@@ -357,6 +408,7 @@ class BusinessMembershipPlan {
     this.branches = const [],
     this.purchaseRequirements,
     this.levelUpTerms,
+    this.discountTerms,
   });
 
   final String id;
@@ -370,9 +422,12 @@ class BusinessMembershipPlan {
   final List<String> branches;
   final PurchaseMembershipRequirements? purchaseRequirements;
   final MembershipLevelUpTerms? levelUpTerms;
+  final MembershipDiscountTerms? discountTerms;
 
   bool get isPurchaseMembership =>
-      purchaseRequirements != null || levelUpTerms != null;
+      purchaseRequirements != null ||
+      levelUpTerms != null ||
+      discountTerms != null;
 
   const BusinessMembershipPlan.purchaseMembership({
     this.id = '',
@@ -380,9 +435,14 @@ class BusinessMembershipPlan {
     required this.enabled,
     this.purchaseRequirements,
     this.levelUpTerms,
+    this.discountTerms,
     this.description = '',
     required this.branches,
-  }) : assert(purchaseRequirements != null || levelUpTerms != null),
+  }) : assert(
+         purchaseRequirements != null ||
+             levelUpTerms != null ||
+             discountTerms != null,
+       ),
        price = 0,
        billingPeriod = '',
        duration = '',
@@ -419,6 +479,7 @@ class BusinessMembershipPlan {
       _ => null,
     },
     levelUpTerms: _readLevelUpTerms(data),
+    discountTerms: _readMembershipDiscountTerms(data),
   );
 
   Map<String, Object> toFirestore() => {
@@ -426,7 +487,21 @@ class BusinessMembershipPlan {
     'description': description,
     'branches': branches,
     'enabled': enabled,
-    if (levelUpTerms case final terms?) ...{
+    if (discountTerms case final terms?) ...{
+      'planType': purchaseMembershipPlanType,
+      'basePricePaise': terms.basePricePaise,
+      'validity': {
+        'value': terms.validity.value,
+        'unit': terms.validity.unit.name,
+      },
+      'minimumBillPaise': terms.minimumBillPaise,
+      'startingDiscountPercent': terms.startingDiscountPercent,
+      'maximumDiscountPercent': terms.maximumDiscountPercent,
+      'discountIncreasePercent': terms.discountIncreasePercent,
+      'qualifyingPurchasesPerIncrease': terms.qualifyingPurchasesPerIncrease,
+      'inactivityPeriodDays': terms.inactivityPeriodDays,
+      'discountDecreasePercent': terms.discountDecreasePercent,
+    } else if (levelUpTerms case final terms?) ...{
       'planType': purchaseMembershipPlanType,
       'basePricePaise': terms.basePricePaise,
       'validity': {
@@ -477,6 +552,7 @@ class BusinessMembershipPlan {
     branches: branches ?? this.branches,
     purchaseRequirements: purchaseRequirements,
     levelUpTerms: levelUpTerms,
+    discountTerms: discountTerms,
   );
 }
 

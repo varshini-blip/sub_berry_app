@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/mock_data.dart';
@@ -41,7 +43,7 @@ class BerryMark extends StatelessWidget {
                 width: size * .28,
                 height: size * .15,
                 decoration: BoxDecoration(
-                  color: SubberryColors.selectionBorder,
+                  color: light ? Colors.white : SubberryColors.action,
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(size),
                     bottomRight: Radius.circular(size),
@@ -61,13 +63,6 @@ class BerryMark extends StatelessWidget {
     decoration: BoxDecoration(
       color: color,
       shape: BoxShape.circle,
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .08),
-          blurRadius: 4,
-          offset: const Offset(0, 2),
-        ),
-      ],
     ),
   );
 }
@@ -100,8 +95,8 @@ class BrandLockup extends StatelessWidget {
           semanticsLabel: 'Subberry',
           style: TextStyle(
             color: light ? Colors.white : SubberryColors.ink,
-            fontFamily: 'Barlow Condensed',
-            fontSize: (compact ? 30 : 36) * scale,
+            fontFamily: 'Inter',
+            fontSize: (compact ? 22 : 26) * scale,
             fontWeight: FontWeight.w700,
             letterSpacing: .3,
             height: 1,
@@ -221,21 +216,13 @@ class SearchField extends StatelessWidget {
           color: SubberryColors.action,
           size: 22,
         ),
-        suffixIcon: Container(
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: SubberryColors.selection,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: IconButton(
-            tooltip: 'Filter businesses',
-            onPressed: onFilterTap,
-            padding: EdgeInsets.zero,
-            icon: const Icon(
-              Icons.tune_rounded,
-              size: 17,
-              color: SubberryColors.action,
-            ),
+        suffixIcon: IconButton(
+          tooltip: 'Filter businesses',
+          onPressed: onFilterTap,
+          icon: const Icon(
+            Icons.tune_outlined,
+            size: 20,
+            color: SubberryColors.muted,
           ),
         ),
       ),
@@ -256,7 +243,7 @@ Future<String?> showBusinessFilterSheet(
     showDragHandle: true,
     backgroundColor: SubberryColors.paper,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
     ),
     builder: (sheetContext) => SafeArea(
       child: SingleChildScrollView(
@@ -320,17 +307,36 @@ class CategoryArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = businessCategories
-        .where((item) => item.name == category)
-        .firstOrNull
-        ?.icon;
-    return Icon(
-      icon ?? Icons.category_outlined,
-      size: size * .54,
-      color: SubberryColors.action,
+    final artwork = _categoryArtworkAssets[category];
+    if (artwork == null) return const SizedBox.shrink();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .24),
+      child: Image.asset(
+        artwork,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        excludeFromSemantics: true,
+      ),
     );
   }
 }
+
+const _categoryArtworkAssets = <String, String>{
+  'Pet Care': 'assets/category_photos/pet-care.jpg',
+  'Food & Dining': 'assets/category_photos/dining.jpg',
+  'Salon & Grooming': 'assets/category_photos/grooming.jpg',
+  'Health & Wellness': 'assets/category_photos/wellness.jpg',
+  'Retail and Shopping': 'assets/category_photos/shopping.jpg',
+  'More': 'assets/category_photos/more.jpg',
+  'Cafés': 'assets/category_photos/cafes.jpg',
+  'Dining': 'assets/category_photos/dining.jpg',
+  'Wellness': 'assets/category_photos/wellness.jpg',
+  'Shopping': 'assets/category_photos/shopping.jpg',
+  'Fitness': 'assets/category_photos/fitness.jpg',
+};
 
 class CategoryTile extends StatelessWidget {
   const CategoryTile({super.key, required this.category, this.onTap});
@@ -395,7 +401,7 @@ class FeaturedBusinessCard extends StatelessWidget {
       height: height,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(SubberryStyles.cardRadius),
         child: Container(
           decoration: SubberryStyles.card,
           child: Column(
@@ -404,7 +410,9 @@ class FeaturedBusinessCard extends StatelessWidget {
               BusinessPhoto(
                 business: business,
                 height: 142,
-                radius: const BorderRadius.vertical(top: Radius.circular(21)),
+                radius: const BorderRadius.vertical(
+                  top: Radius.circular(SubberryStyles.cardRadius),
+                ),
                 showOffer: true,
               ),
               Padding(
@@ -726,7 +734,7 @@ class BusinessFeedCard extends StatelessWidget {
                   onPressed: onChoosePlan,
                   style: FilledButton.styleFrom(
                     backgroundColor: SubberryColors.accent,
-                    foregroundColor: SubberryColors.ink,
+                    foregroundColor: SubberryColors.paper,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 8,
@@ -806,20 +814,6 @@ class BusinessPhoto extends StatelessWidget {
                   if (progress == null) return child;
                   return _imagePlaceholder();
                 },
-              ),
-            if (showOffer)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: .18),
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: .28),
-                    ],
-                  ),
-                ),
               ),
             if (showOffer)
               Positioned(
@@ -919,74 +913,144 @@ class SubberryNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: SubberryStyles.bottomBar,
-      child: SafeArea(
-        top: false,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Row(
-            children: List.generate(_items.length, (index) {
-              final selected = index == selectedIndex;
-              final item = _items[index];
-              return Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: selected,
-                  label: item.$3,
-                  onTap: () => onSelected(index),
-                  child: InkWell(
-                    onTap: () => onSelected(index),
-                    excludeFromSemantics: true,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(2, 9, 2, 10),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            width: 48,
-                            height: 29,
-                            decoration: ShapeDecoration(
-                              color: selected
-                                  ? SubberryColors.selection
-                                  : Colors.transparent,
-                              shape: const StadiumBorder(),
-                            ),
-                            child: Icon(
-                              selected ? item.$2 : item.$1,
-                              size: 22,
-                              color: selected
-                                  ? SubberryColors.action
-                                  : SubberryColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          ExcludeSemantics(
-                            child: Text(
-                              item.$3,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: selected
-                                    ? SubberryColors.action
-                                    : SubberryColors.muted,
-                                fontSize: labelFontSize,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: SizedBox(
+        height: 64,
+        child: Center(
+          child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(44),
+              boxShadow: [
+                BoxShadow(
+                  color: SubberryColors.ink.withValues(alpha: .10),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(44),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: SubberryColors.paper.withValues(alpha: .82),
+                    borderRadius: BorderRadius.circular(44),
+                    border: Border.all(
+                      color: SubberryColors.paper.withValues(alpha: .72),
+                    ),
+                  ),
+                  child: Material(
+                  color: Colors.transparent,
+                  child: SizedBox(
+                    height: 64,
+                    child: Row(
+                      children: List.generate(_items.length, (index) {
+                        final selected = index == selectedIndex;
+                        final item = _items[index];
+                        return Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: selected,
+                            label: item.$3,
+                            onTap: () => onSelected(index),
+                            child: InkWell(
+                              onTap: () => onSelected(index),
+                              borderRadius: BorderRadius.circular(24),
+                              excludeFromSemantics: true,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 7,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 240,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      width: 44,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? SubberryColors.selection
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(
+                                          18,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          switchInCurve: Curves.easeOutBack,
+                                          switchOutCurve: Curves.easeIn,
+                                          transitionBuilder:
+                                              (child, animation) =>
+                                                  ScaleTransition(
+                                                    scale: animation,
+                                                    child: child,
+                                                  ),
+                                          child: Icon(
+                                            selected ? item.$2 : item.$1,
+                                            key: ValueKey(
+                                              '${item.$3}-$selected',
+                                            ),
+                                            size: 21,
+                                            weight: 700,
+                                            color: selected
+                                                ? SubberryColors.action
+                                                : SubberryColors.muted,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    ExcludeSemantics(
+                                      child: AnimatedDefaultTextStyle(
+                                        duration: const Duration(
+                                          milliseconds: 180,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        style: TextStyle(
+                                          color: selected
+                                              ? SubberryColors.action
+                                              : SubberryColors.muted,
+                                          fontFamily: 'Inter',
+                                          fontSize: labelFontSize,
+                                          fontWeight: selected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                        child: Text(
+                                          item.$3,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        );
+                      }),
                     ),
                   ),
                 ),
-              );
-            }),
+              ),
+            ),
+          ),
+        ),
           ),
         ),
       ),

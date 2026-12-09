@@ -106,7 +106,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'Find the places\nthat feel like yours.',
       description: 'A little coffee spot. A dinner worth lingering over. Meet your new local favourites.',
       icon: Icons.near_me_rounded,
-      colors: [SubberryColors.paper, SubberryColors.surface],
       label: 'GOOD THINGS, CLOSE BY',
     ),
     _OnboardingContent(
@@ -114,7 +113,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'Loyalty that feels\na little more lovely.',
       description: 'Collect points and thoughtful perks from the independent businesses you already adore.',
       icon: Icons.favorite_rounded,
-      colors: [SubberryColors.paper, SubberryColors.surface],
       label: 'A LITTLE EXTRA, EVERY TIME',
     ),
     _OnboardingContent(
@@ -122,7 +120,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'More reasons to\nmake it a regular thing.',
       description: 'Discover handpicked offers, unlock new tiers and keep all your memberships in one place.',
       icon: Icons.auto_awesome_rounded,
-      colors: [SubberryColors.paper, SubberryColors.surface],
       label: 'YOUR GOOD-THING ERA',
     ),
   ];
@@ -202,7 +199,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       onPressed: _continue,
                       style: FilledButton.styleFrom(
                         backgroundColor: SubberryColors.accent,
-                        foregroundColor: SubberryColors.ink,
+                        foregroundColor: SubberryColors.paper,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(17),
                         ),
@@ -241,7 +238,6 @@ class _OnboardingContent {
     required this.title,
     required this.description,
     required this.icon,
-    required this.colors,
     required this.label,
   });
 
@@ -249,7 +245,6 @@ class _OnboardingContent {
   final String title;
   final String description;
   final IconData icon;
-  final List<Color> colors;
   final String label;
 }
 
@@ -274,47 +269,20 @@ class _OnboardingPage extends StatelessWidget {
                     width: dimension,
                     height: dimension,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(36),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: content.colors,
-                      ),
+                      color: SubberryColors.surface,
+                      border: Border.all(color: SubberryColors.line),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        Positioned(
-                          top: 24,
-                          right: 24,
-                          child: _circle(
-                            78,
-                            Colors.white.withValues(alpha: .26),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 30,
-                          left: 21,
-                          child: _circle(
-                            45,
-                            Colors.white.withValues(alpha: .30),
-                          ),
-                        ),
                         Container(
                           width: dimension * .53,
                           height: dimension * .53,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .43),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: SubberryColors.ink.withValues(
-                                  alpha: .09,
-                                ),
-                                blurRadius: 30,
-                                offset: const Offset(0, 15),
-                              ),
-                            ],
+                            color: SubberryColors.paper,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: SubberryColors.line),
                           ),
                           child: Icon(
                             content.icon,
@@ -330,7 +298,7 @@ class _OnboardingPage extends StatelessWidget {
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .86),
+                              color: SubberryColors.paper,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
@@ -385,11 +353,6 @@ class _OnboardingPage extends StatelessWidget {
     );
   }
 
-  Widget _circle(double size, Color color) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-  );
 }
 
 class AuthScreen extends StatefulWidget {

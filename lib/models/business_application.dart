@@ -10,6 +10,7 @@ class BusinessApplication {
     this.ownerName = '',
     this.registeredAddress = '',
     this.gstin = '',
+    this.imageUrl = '',
     this.createdAt,
     this.registrationRevision,
   });
@@ -24,6 +25,7 @@ class BusinessApplication {
   final String ownerName;
   final String registeredAddress;
   final String gstin;
+  final String imageUrl;
   final DateTime? createdAt;
   final String? registrationRevision;
 
@@ -59,6 +61,7 @@ class BusinessApplication {
       ownerName: _optionalString(data, 'ownerName'),
       registeredAddress: _optionalString(data, 'registeredAddress'),
       gstin: _optionalString(data, 'gstin'),
+      imageUrl: _optionalString(data, 'imageUrl'),
       createdAt: createdAt,
       registrationRevision: data['registrationRevision'] as String?,
     );

@@ -412,48 +412,33 @@ class _BusinessSubscriptionsScreenState
             const Center(child: CircularProgressIndicator())
           else if (_plansError != null) ...[
             Text(_plansError!),
-            TextButton(onPressed: _loadBusinessData, child: const Text('Retry')),
+            TextButton(
+              onPressed: _loadBusinessData,
+              child: const Text('Retry'),
+            ),
           ] else if (!_plans.any((plan) => plan.isPurchaseMembership))
             const BusinessEmptyState(
               title: 'No memberships yet',
               message: 'Created memberships will appear here.',
             ),
+          if (_plans.any((plan) => plan.isPurchaseMembership)) ...[
+            const SizedBox(height: 18),
+            BusinessSectionHeading(
+              title: 'Your Membership Plans',
+              subtitle: '${_plans.where((plan) => plan.isPurchaseMembership).length} plan',
+            ),
+            const SizedBox(height: 2),
+          ],
           for (final plan in _plans)
             if (plan.isPurchaseMembership)
-              Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  title: Text(plan.name),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final detail in _purchaseDetails(plan)) Text(detail),
-                      if (plan.branches.isNotEmpty)
-                        Text(plan.branches.join(', ')),
-                      if (plan.description.isNotEmpty) Text(plan.description),
-                      if (widget.canManage ||
-                          (plan.enabled && plan.levelUpTerms != null))
-                        Wrap(
-                          spacing: 4,
-                          children: [
-                            if (widget.canManage)
-                              TextButton.icon(
-                                onPressed: () => _showCreateMembership(plan),
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                label: const Text('Edit'),
-                              ),
-                            if (plan.enabled && plan.levelUpTerms != null)
-                              TextButton(
-                                onPressed: () => _showLevelUpCheck(plan),
-                                child: const Text('Check level-up'),
-                              ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  trailing: BusinessStatusBadge(
-                    label: plan.enabled ? 'Available' : 'Unavailable',
-                  ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _AnnualMembershipCard(
+                  plan: plan,
+                  onEdit: widget.canManage
+                      ? () => _showCreateMembership(plan)
+                      : null,
+                  onViewDetails: () => _showPurchasePlanDetails(plan),
                 ),
               ),
         ],
@@ -491,6 +476,9 @@ class _BusinessSubscriptionsScreenState
     );
   }
 
+  Future<void> _showPurchasePlanDetails(BusinessMembershipPlan plan) =>
+      showMembershipPlanPreview(context, plan);
+
   void _showLevelUpCheck(BusinessMembershipPlan plan) {
     final businessId = widget.businessId;
     final terms = plan.levelUpTerms;
@@ -523,10 +511,12 @@ class _BusinessSubscriptionsScreenState
                 );
                 final names = {
                   for (final record in records)
-                    if (record.data case {
-                      'customerId': String id,
-                      'customerName': String name,
-                    } when name.trim().isNotEmpty)
+                    if (record.data
+                        case {
+                          'customerId': String id,
+                          'customerName': String name,
+                        }
+                        when name.trim().isNotEmpty)
                       id: name,
                 };
                 return ListView(
@@ -835,6 +825,359 @@ class _MemberTotal extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AnnualMembershipCard extends StatelessWidget {
+  const _AnnualMembershipCard({
+    required this.plan,
+    required this.onViewDetails,
+    this.onEdit,
+  });
+
+  final BusinessMembershipPlan plan;
+  final VoidCallback onViewDetails;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final terms = plan.discountTerms;
+    if (terms == null) {
+      return _LegacyPurchaseMembershipCard(
+        plan: plan,
+        onViewDetails: onViewDetails,
+        onEdit: onEdit,
+      );
+    }
+
+    final duration = _durationLabel(terms.validity);
+    final minOrder = '₹${_rupees(terms.minimumBillPaise)}';
+    final annualFee = '₹${_rupees(terms.basePricePaise)}';
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(
+          Radius.circular(SubberryStyles.cardRadius),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: SubberryColors.ink.withValues(alpha: .10),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Material(
+        color: SubberryColors.paper,
+        shape: SubberryStyles.cardShape,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: SubberryColors.surface,
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    color: SubberryColors.selection,
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(SubberryStyles.controlRadius),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.workspace_premium_rounded,
+                    color: SubberryColors.action,
+                    size: 27,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(plan.name, style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Annual Membership',
+                        style: TextStyle(
+                          color: SubberryColors.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                BusinessStatusBadge(
+                  label: plan.enabled ? 'Available' : 'Unavailable',
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _AnnualPlanMetric(
+                        icon: Icons.sell_outlined,
+                        value: annualFee,
+                        label: 'Per year',
+                        color: const Color(0xFFFFF7ED),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _AnnualPlanMetric(
+                        icon: Icons.percent_rounded,
+                        value:
+                            '${_percent(terms.startingDiscountPercent)}% – ${_percent(terms.maximumDiscountPercent)}%',
+                        label: 'Discount range',
+                        color: SubberryColors.selection,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _AnnualPlanMetric(
+                        icon: Icons.calendar_month_outlined,
+                        value: duration,
+                        label: 'Validity',
+                        color: const Color(0xFFF5F3FF),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                _AnnualPlanLine(
+                  icon: Icons.sell_outlined,
+                  text: 'Annual fee: ₹${_rupees(terms.basePricePaise)} / $duration',
+                ),
+                _AnnualPlanLine(
+                  icon: Icons.percent_rounded,
+                  text:
+                      'Starting discount: ${_percent(terms.startingDiscountPercent)}% · Maximum: ${_percent(terms.maximumDiscountPercent)}%',
+                ),
+                _AnnualPlanLine(
+                  icon: Icons.shopping_cart_outlined,
+                  text: 'Minimum order: $minOrder',
+                ),
+                _AnnualPlanLine(
+                  icon: Icons.trending_up_rounded,
+                  text:
+                      '+${_percent(terms.discountIncreasePercent)}% every ${terms.qualifyingPurchasesPerIncrease} qualifying ${terms.qualifyingPurchasesPerIncrease == 1 ? 'purchase' : 'purchases'}',
+                  color: SubberryColors.success,
+                ),
+                _AnnualPlanLine(
+                  icon: Icons.trending_down_rounded,
+                  text:
+                      '–${_percent(terms.discountDecreasePercent)}% after ${terms.inactivityPeriodDays} inactive days',
+                  color: SubberryColors.error,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              children: [
+                if (onEdit != null)
+                  TextButton.icon(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit'),
+                  ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: onViewDetails,
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('View details'),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'More plan actions',
+                  onSelected: (action) {
+                    if (action == 'edit') {
+                      onEdit?.call();
+                    } else {
+                      onViewDetails();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (onEdit != null)
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit plan'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'details',
+                      child: Text('View details'),
+                    ),
+                  ],
+                  icon: const Icon(Icons.more_horiz_rounded),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+}
+
+class _AnnualPlanMetric extends StatelessWidget {
+  const _AnnualPlanMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 112),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: const BorderRadius.all(
+        Radius.circular(SubberryStyles.controlRadius),
+      ),
+    ),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 21, color: SubberryColors.action),
+        const SizedBox(height: 7),
+        Text(
+          value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: SubberryColors.ink,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            height: 1.1,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: SubberryColors.muted,
+            fontSize: 10,
+            height: 1.1,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _AnnualPlanLine extends StatelessWidget {
+  const _AnnualPlanLine({
+    required this.icon,
+    required this.text,
+    this.color = SubberryColors.ink,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 11),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(color: color, fontSize: 14, height: 1.32),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _LegacyPurchaseMembershipCard extends StatelessWidget {
+  const _LegacyPurchaseMembershipCard({
+    required this.plan,
+    required this.onViewDetails,
+    this.onEdit,
+  });
+
+  final BusinessMembershipPlan plan;
+  final VoidCallback onViewDetails;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(plan.name, style: Theme.of(context).textTheme.titleLarge),
+                    const Text(
+                      'Annual Membership',
+                      style: TextStyle(color: SubberryColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              BusinessStatusBadge(
+                label: plan.enabled ? 'Available' : 'Unavailable',
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          for (final detail in _purchaseDetails(plan))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(detail),
+            ),
+          const Divider(height: 20),
+          Row(
+            children: [
+              if (onEdit != null)
+                TextButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit'),
+                ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: onViewDetails,
+                icon: const Icon(Icons.visibility_outlined),
+                label: const Text('View details'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 typedef _MembershipTier = ({String name, int min, int? max, int discount});
@@ -1298,6 +1641,13 @@ String _rupees(int paise) => paise % 100 == 0
     ? (paise ~/ 100).toString()
     : (paise / 100).toStringAsFixed(2);
 
+String _percent(num value) => value % 1 == 0
+    ? value.toInt().toString()
+    : value
+          .toStringAsFixed(2)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
+
 int? _parsePaise(String? input) {
   final value = input?.trim() ?? '';
   if (!RegExp(r'^\d{1,12}(?:\.\d{1,2})?$').hasMatch(value)) return null;
@@ -1307,6 +1657,15 @@ int? _parsePaise(String? input) {
 }
 
 List<String> _purchaseDetails(BusinessMembershipPlan plan) {
+  if (plan.discountTerms case final terms?) {
+    return [
+      'Annual fee: ${_rupees(terms.basePricePaise)} · ${_durationLabel(terms.validity)}',
+      'Starting discount ${_percent(terms.startingDiscountPercent)}% · maximum ${_percent(terms.maximumDiscountPercent)}%',
+      'Minimum order: ${_rupees(terms.minimumBillPaise)}',
+      '+${_percent(terms.discountIncreasePercent)}% every ${terms.qualifyingPurchasesPerIncrease} qualifying purchase${terms.qualifyingPurchasesPerIncrease == 1 ? '' : 's'}',
+      '-${_percent(terms.discountDecreasePercent)}% after ${terms.inactivityPeriodDays} inactive days',
+    ];
+  }
   if (plan.levelUpTerms case final terms?) {
     return [
       'Base price ₹${_rupees(terms.basePricePaise)}',
@@ -1327,6 +1686,196 @@ List<String> _purchaseDetails(BusinessMembershipPlan plan) {
   ];
 }
 
+Future<void> showMembershipPlanPreview(
+  BuildContext context,
+  BusinessMembershipPlan plan,
+) {
+  final terms = plan.discountTerms;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: SubberryColors.paper,
+    builder: (sheetContext) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * .9,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: SubberryColors.selection,
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(SubberryStyles.controlRadius),
+                      ),
+                    ),
+                    child: const Icon(Icons.visibility_outlined),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Membership preview',
+                          style: Theme.of(sheetContext).textTheme.titleLarge,
+                        ),
+                        const Text(
+                          'This is how members will see the benefits.',
+                          style: TextStyle(
+                            color: SubberryColors.muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close preview',
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              if (terms == null) ...[
+                Text(plan.name, style: Theme.of(sheetContext).textTheme.titleLarge),
+                const SizedBox(height: 14),
+                for (final detail in _purchaseDetails(plan))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(detail),
+                  ),
+              ] else ...[
+                _MembershipPreviewContent(plan: plan, terms: terms),
+              ],
+              if (plan.description.isNotEmpty) ...[
+                const Divider(height: 28),
+                Text(plan.description),
+              ],
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => Navigator.pop(sheetContext),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _MembershipPreviewContent extends StatelessWidget {
+  const _MembershipPreviewContent({required this.plan, required this.terms});
+
+  final BusinessMembershipPlan plan;
+  final MembershipDiscountTerms terms;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = _durationLabel(terms.validity);
+    final annualFee = '₹${_rupees(terms.basePricePaise)}';
+    final minOrder = '₹${_rupees(terms.minimumBillPaise)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            color: SubberryColors.selection,
+            borderRadius: BorderRadius.all(
+              Radius.circular(SubberryStyles.cardRadius),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.workspace_premium_rounded, size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(plan.name, style: Theme.of(context).textTheme.titleLarge),
+                    const Text(
+                      'Annual Membership',
+                      style: TextStyle(color: SubberryColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              BusinessStatusBadge(
+                label: plan.enabled ? 'Available' : 'Unavailable',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _AnnualPlanMetric(
+                icon: Icons.sell_outlined,
+                value: annualFee,
+                label: 'Per year',
+                color: const Color(0xFFFFF7ED),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _AnnualPlanMetric(
+                icon: Icons.percent_rounded,
+                value:
+                    '${_percent(terms.startingDiscountPercent)}% – ${_percent(terms.maximumDiscountPercent)}%',
+                label: 'Discount range',
+                color: SubberryColors.selection,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _AnnualPlanMetric(
+                icon: Icons.calendar_month_outlined,
+                value: duration,
+                label: 'Validity',
+                color: const Color(0xFFF5F3FF),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _AnnualPlanLine(
+          icon: Icons.sell_outlined,
+          text: 'Annual fee: $annualFee / $duration',
+        ),
+        _AnnualPlanLine(
+          icon: Icons.shopping_cart_outlined,
+          text: 'Minimum order: $minOrder',
+        ),
+        _AnnualPlanLine(
+          icon: Icons.trending_up_rounded,
+          text:
+              '+${_percent(terms.discountIncreasePercent)}% every ${terms.qualifyingPurchasesPerIncrease} qualifying ${terms.qualifyingPurchasesPerIncrease == 1 ? 'purchase' : 'purchases'}',
+          color: SubberryColors.success,
+        ),
+        _AnnualPlanLine(
+          icon: Icons.trending_down_rounded,
+          text:
+              '–${_percent(terms.discountDecreasePercent)}% after ${terms.inactivityPeriodDays} inactive days',
+          color: SubberryColors.error,
+        ),
+      ],
+    );
+  }
+}
+
 String _durationLabel(MembershipDuration duration) {
   final unit = duration.unit.name;
   return '${duration.value} ${duration.value == 1 ? unit.substring(0, unit.length - 1) : unit}';
@@ -1343,61 +1892,59 @@ class _CreateMembershipForm extends StatefulWidget {
 }
 
 class _CreateMembershipFormState extends State<_CreateMembershipForm> {
+  static const _minimumAnnualFee = 99;
+  static const _maximumAnnualFee = 499;
+  static const _annualFeeRange = '₹$_minimumAnnualFee–₹$_maximumAnnualFee';
+
   final _formKey = GlobalKey<FormState>();
-  late final _requirements = widget.plan?.purchaseRequirements;
-  late final _terms = widget.plan?.levelUpTerms;
-  bool get _editingLegacy => _requirements != null && _terms == null;
-  late final _name = TextEditingController(text: widget.plan?.name);
-  late final _discount = TextEditingController(
-    text: _requirements?.discountPercent.toString(),
-  );
-  late final _minimum = TextEditingController(
-    text: (_terms?.minimumPurchases ?? _requirements?.minimumPurchases)
-        ?.toString(),
-  );
-  late final _maximum = TextEditingController(
-    text: _requirements?.maximumPurchases.toString(),
-  );
+  late final _previousTerms = widget.plan?.levelUpTerms;
+  late final _discountTerms = widget.plan?.discountTerms;
   late final _basePrice = TextEditingController(
-    text: _terms == null ? null : _rupees(_terms.basePricePaise),
-  );
-  late final _validity = TextEditingController(
-    text: _terms == null
-        ? '1'
-        : _terms.validity.unit == MembershipDurationUnit.days
-        ? ''
-        : _terms.validity.value.toString(),
-  );
-  late final _period = TextEditingController(
-    text: _terms?.levelUpPeriod.value.toString(),
+    text: _discountTerms == null
+        ? _previousTerms == null
+              ? null
+              : _rupees(_previousTerms.basePricePaise)
+        : _rupees(_discountTerms.basePricePaise),
   );
   late final _minimumBill = TextEditingController(
-    text: _terms == null ? null : _rupees(_terms.minimumBillPaise),
+    text: _discountTerms == null
+        ? _previousTerms == null
+              ? null
+              : _rupees(_previousTerms.minimumBillPaise)
+        : _rupees(_discountTerms.minimumBillPaise),
   );
-  late final _description = TextEditingController(
-    text: widget.plan?.description,
+  late final _startingDiscount = TextEditingController(
+    text: _discountTerms?.startingDiscountPercent.toString() ?? '5',
+  );
+  late final _maximumDiscount = TextEditingController(
+    text: _discountTerms?.maximumDiscountPercent.toString() ?? '20',
+  );
+  late final _discountIncrease = TextEditingController(
+    text: _discountTerms?.discountIncreasePercent.toString() ?? '2',
+  );
+  late final _qualifyingPurchases = TextEditingController(
+    text: _discountTerms?.qualifyingPurchasesPerIncrease.toString() ?? '1',
+  );
+  late final _inactivityPeriod = TextEditingController(
+    text: _discountTerms?.inactivityPeriodDays.toString() ?? '30',
+  );
+  late final _discountDecrease = TextEditingController(
+    text: _discountTerms?.discountDecreasePercent.toString() ?? '2',
   );
   late bool _available = widget.plan?.enabled ?? true;
-  late MembershipDurationUnit _validityUnit =
-      _terms?.validity.unit == MembershipDurationUnit.months
-      ? MembershipDurationUnit.months
-      : MembershipDurationUnit.years;
-  late MembershipDurationUnit _periodUnit =
-      _terms?.levelUpPeriod.unit ?? MembershipDurationUnit.months;
   bool _saving = false;
   bool _saveFailed = false;
 
   @override
   void dispose() {
-    _name.dispose();
-    _discount.dispose();
-    _minimum.dispose();
-    _maximum.dispose();
     _basePrice.dispose();
-    _validity.dispose();
-    _period.dispose();
     _minimumBill.dispose();
-    _description.dispose();
+    _startingDiscount.dispose();
+    _maximumDiscount.dispose();
+    _discountIncrease.dispose();
+    _qualifyingPurchases.dispose();
+    _inactivityPeriod.dispose();
+    _discountDecrease.dispose();
     super.dispose();
   }
 
@@ -1432,7 +1979,9 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
     ),
   );
 
-  Widget _buildForm() => SingleChildScrollView(
+  /* Previous level-up form retained here temporarily while older membership
+     records remain supported by the data model.
+  Widget _legacyBuildForm() => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(
       SubberryStyles.pageInset,
       10,
@@ -1593,6 +2142,100 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
     ),
   );
 
+  */
+
+  Widget _buildForm() => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(
+      SubberryStyles.pageInset,
+      10,
+      SubberryStyles.pageInset,
+      24,
+    ),
+    child: Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Set up a paid membership with progressive discounts and activity-based benefits.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 18),
+          _formSection([
+            _sectionTitle('Plan details', Icons.sell_outlined),
+            const SizedBox(height: 14),
+            _fieldPair(
+              _labelledField(
+                'Membership fee (annual)',
+                _annualFeeField(),
+                help: 'Allowed range: $_annualFeeRange',
+              ),
+              _labelledField('Validity', _fixedValidityField()),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          _formSection([
+            _sectionTitle('Discount settings', Icons.percent_rounded),
+            const SizedBox(height: 14),
+            _labelledField(
+              'Minimum purchase amount',
+              _termField(_minimumBill, 'Minimum Purchase Amount', money: true),
+              help: 'Orders must meet this amount to qualify for a discount.',
+            ),
+            const SizedBox(height: 14),
+            _fieldPair(
+              _labelledField(
+                'Starting discount',
+                _percentageField(_startingDiscount, 'Starting Discount'),
+              ),
+              _labelledField(
+                'Maximum discount',
+                _percentageField(_maximumDiscount, 'Maximum Discount'),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          _formSection([
+            _sectionTitle('Reward progression', Icons.bar_chart_rounded),
+            const SizedBox(height: 14),
+            _labelledField(
+              'Discount increase per purchase',
+              _percentageField(
+                _discountIncrease,
+                'Discount Increase Per Purchase',
+              ),
+            ),
+            const SizedBox(height: 14),
+            _labelledField(
+              'Qualifying purchases per increase',
+              _termField(
+                _qualifyingPurchases,
+                'Qualifying Purchases Per Increase',
+                hint: 'Number of purchases',
+              ),
+              help: 'The discount rises after every qualifying purchase.',
+            ),
+          ]),
+          const SizedBox(height: 14),
+          _formSection([
+            _sectionTitle('Inactivity rule', Icons.schedule_outlined),
+            const SizedBox(height: 14),
+            _labelledField('Inactivity period', _daysField(_inactivityPeriod)),
+            const SizedBox(height: 14),
+            _labelledField(
+              'Discount decrease',
+              _percentageField(_discountDecrease, 'Discount Decrease'),
+              help: 'The discount will not fall below the starting discount.',
+            ),
+          ]),
+          const SizedBox(height: 14),
+          _formSection([_availabilityControl()]),
+        ],
+      ),
+    ),
+  );
+
   Widget _formActions() => DecoratedBox(
     decoration: SubberryStyles.bottomBar,
     child: SafeArea(
@@ -1657,6 +2300,7 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
     ),
   );
 
+  /*
   Widget _legacyPurchaseFields() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -1704,6 +2348,8 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
       ),
     ],
   );
+
+  */
 
   Widget _formSection(List<Widget> children) => Card(
     margin: EdgeInsets.zero,
@@ -1780,6 +2426,62 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
     errorMaxLines: 2,
   );
 
+  Widget _annualFeeField() => TextFormField(
+    key: const ValueKey('Membership Fee (Annual)'),
+    controller: _basePrice,
+    enabled: !_saving,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    textInputAction: TextInputAction.next,
+    decoration: _fieldDecoration('Enter fee').copyWith(prefixText: '₹ '),
+    validator: (value) {
+      final fee = _parsePaise(value);
+      if (fee == null ||
+          fee < _minimumAnnualFee * 100 ||
+          fee > _maximumAnnualFee * 100) {
+        return 'Enter a fee in the $_annualFeeRange range.';
+      }
+      return null;
+    },
+  );
+
+  Widget _availabilityControl() => MergeSemantics(
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Membership Availability',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        Stack(
+          children: [
+            Switch(
+              value: _available,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _available = value),
+            ),
+            if (_available && !_saving)
+              const PositionedDirectional(
+                start: 13,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Icon(
+                      Icons.check_rounded,
+                      color: SubberryColors.paper,
+                      size: 17,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   Widget _termField(
     TextEditingController controller,
     String key, {
@@ -1808,6 +2510,58 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
     },
   );
 
+  Widget _fixedValidityField() => InputDecorator(
+    decoration: _fieldDecoration(null),
+    child: const Row(
+      children: [
+        Icon(Icons.calendar_month_outlined, size: 19),
+        SizedBox(width: 8),
+        Text('1 year'),
+      ],
+    ),
+  );
+
+  Widget _percentageField(TextEditingController controller, String key) =>
+      TextFormField(
+        key: ValueKey(key),
+        controller: controller,
+        enabled: !_saving,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        decoration: _fieldDecoration('Enter percentage')
+            .copyWith(suffixText: '%'),
+        validator: (value) {
+          final percentage = num.tryParse(value?.trim() ?? '');
+          if (percentage == null ||
+              !percentage.isFinite ||
+              percentage <= 0 ||
+              percentage > 100) {
+            return 'Enter a percentage from 1 to 100.';
+          }
+          if (identical(controller, _maximumDiscount)) {
+            final starting = num.tryParse(_startingDiscount.text.trim());
+            if (starting != null && percentage < starting) {
+              return 'Must be at least the starting discount.';
+            }
+          }
+          return null;
+        },
+      );
+
+  Widget _daysField(TextEditingController controller) => TextFormField(
+    key: const ValueKey('Inactivity Period'),
+    controller: controller,
+    enabled: !_saving,
+    keyboardType: TextInputType.number,
+    textInputAction: TextInputAction.next,
+    decoration: _fieldDecoration('Number of days').copyWith(suffixText: 'days'),
+    validator: (value) {
+      final days = int.tryParse(value?.trim() ?? '');
+      return days == null || days < 1 ? 'Enter at least 1 day.' : null;
+    },
+  );
+
+  /*
   Widget _durationInputs(
     TextEditingController controller,
     String valueLabel,
@@ -1854,6 +2608,8 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
     ],
   );
 
+  */
+
   bool _validateForm() {
     FocusScope.of(context).unfocus();
     final invalidFields = _formKey.currentState!.validateGranularly();
@@ -1875,34 +2631,23 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
 
   BusinessMembershipPlan _membership() {
     return BusinessMembershipPlan.purchaseMembership(
-      name: _name.text.trim(),
+      name: widget.plan?.name ?? 'Membership',
       enabled: _available,
-      description: _description.text.trim(),
+      description: widget.plan?.description ?? '',
       branches: widget.plan?.branches ?? const ['Hyderabad'],
-      purchaseRequirements: _editingLegacy
-          ? (
-              discountPercent: num.parse(_discount.text.trim()),
-              minimumPurchases: int.parse(_minimum.text.trim()),
-              maximumPurchases: int.parse(_maximum.text.trim()),
-            )
-          : null,
-      levelUpTerms: _editingLegacy
-          ? null
-          : (
-              basePricePaise: _parsePaise(_basePrice.text)!,
-              validity: (
-                value: int.parse(_validity.text.trim()),
-                unit: _validityUnit,
-              ),
-              minimumPurchases: int.parse(_minimum.text.trim()),
-              levelUpPeriod: (
-                value: int.parse(_period.text.trim()),
-                unit: _periodUnit,
-              ),
-              minimumBillPaise: _parsePaise(_minimumBill.text)!,
-              expiryRule: _terms?.expiryRule,
-              failureRule: LevelUpFailureRule.returnToPreviousLevel,
-            ),
+      discountTerms: (
+        basePricePaise: _parsePaise(_basePrice.text)!,
+        validity: (value: 1, unit: MembershipDurationUnit.years),
+        minimumBillPaise: _parsePaise(_minimumBill.text)!,
+        startingDiscountPercent: num.parse(_startingDiscount.text.trim()),
+        maximumDiscountPercent: num.parse(_maximumDiscount.text.trim()),
+        discountIncreasePercent: num.parse(_discountIncrease.text.trim()),
+        qualifyingPurchasesPerIncrease: int.parse(
+          _qualifyingPurchases.text.trim(),
+        ),
+        inactivityPeriodDays: int.parse(_inactivityPeriod.text.trim()),
+        discountDecreasePercent: num.parse(_discountDecrease.text.trim()),
+      ),
     );
   }
 
@@ -1929,33 +2674,225 @@ class _CreateMembershipFormState extends State<_CreateMembershipForm> {
   void _preview() {
     if (!_validateForm()) return;
     final membership = _membership();
-    showDialog<void>(
+    final terms = membership.discountTerms!;
+    showModalBottomSheet<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(_name.text.trim()),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final detail in _purchaseDetails(membership)) Text(detail),
-              Text(_available ? 'Available' : 'Unavailable'),
-              if (membership.description.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(membership.description),
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * .9,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: const BoxDecoration(
+                        color: SubberryColors.selection,
+                        borderRadius: BorderRadius.all(Radius.circular(14)),
+                      ),
+                      child: const Icon(Icons.visibility_outlined),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Membership preview',
+                            style: Theme.of(sheetContext).textTheme.titleLarge,
+                          ),
+                          Text(
+                            'This is how customers will see the benefits.',
+                            style: Theme.of(sheetContext).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close preview',
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                _previewHero(terms),
+                const SizedBox(height: 16),
+                _previewDetail(
+                  Icons.percent_rounded,
+                  'Starting discount',
+                  '${_percent(terms.startingDiscountPercent)}%',
+                ),
+                _previewDetail(
+                  Icons.trending_up_rounded,
+                  'Increases by',
+                  '${_percent(terms.discountIncreasePercent)}% per ${terms.qualifyingPurchasesPerIncrease == 1 ? 'qualifying purchase' : '${terms.qualifyingPurchasesPerIncrease} qualifying purchases'}',
+                ),
+                _previewDetail(
+                  Icons.track_changes_outlined,
+                  'Maximum discount',
+                  '${_percent(terms.maximumDiscountPercent)}%',
+                ),
+                _previewDetail(
+                  Icons.schedule_outlined,
+                  'Decreases by',
+                  '${_percent(terms.discountDecreasePercent)}% after ${terms.inactivityPeriodDays} days of inactivity',
+                ),
+                const SizedBox(height: 18),
+                _howItWorks(terms),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: const Text('Close'),
+                ),
               ],
-            ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close preview'),
-          ),
-        ],
       ),
     );
   }
+
+  Widget _previewHero(MembershipDiscountTerms terms) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: SubberryColors.selection,
+      borderRadius: BorderRadius.all(
+        Radius.circular(SubberryStyles.cardRadius),
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspace_premium_outlined, size: 26),
+              const SizedBox(width: 10),
+              Text('Membership', style: Theme.of(context).textTheme.titleLarge),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            '₹${_rupees(terms.basePricePaise)} / year',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _previewPill(
+                  Icons.calendar_month_outlined,
+                  'Valid for 1 year',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _previewPill(
+                  Icons.sell_outlined,
+                  'Orders above ₹${_rupees(terms.minimumBillPaise)}',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _previewPill(IconData icon, String label) => Container(
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: SubberryColors.paper,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: SubberryColors.selectionBorder),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
+      ],
+    ),
+  );
+
+  Widget _previewDetail(IconData icon, String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 22),
+        const SizedBox(width: 12),
+        Expanded(child: Text(label)),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _howItWorks(MembershipDiscountTerms terms) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: SubberryColors.surface,
+      borderRadius: BorderRadius.all(
+        Radius.circular(SubberryStyles.cardRadius),
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('How it works', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          _howItWorksLine(
+            'Pay ₹${_rupees(terms.basePricePaise)} for one year.',
+          ),
+          _howItWorksLine(
+            'Get ${_percent(terms.startingDiscountPercent)}% off eligible orders above ₹${_rupees(terms.minimumBillPaise)}.',
+          ),
+          _howItWorksLine(
+            'Your discount increases by ${_percent(terms.discountIncreasePercent)}% after every ${terms.qualifyingPurchasesPerIncrease} qualifying purchase${terms.qualifyingPurchasesPerIncrease == 1 ? '' : 's'}.',
+          ),
+          _howItWorksLine(
+            'It can rise up to ${_percent(terms.maximumDiscountPercent)}%.',
+          ),
+          _howItWorksLine(
+            'After ${terms.inactivityPeriodDays} inactive days, it reduces by ${_percent(terms.discountDecreasePercent)}%, but never below the starting discount.',
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _howItWorksLine(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.check_circle_rounded, size: 18),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+        ),
+      ],
+    ),
+  );
 }
 
 class _MembershipPlanForm extends StatefulWidget {

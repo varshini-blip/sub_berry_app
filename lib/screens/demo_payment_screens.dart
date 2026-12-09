@@ -215,7 +215,7 @@ class _DemoPaymentOptionsScreenState extends State<DemoPaymentOptionsScreen> {
                   onPressed: _hasSelection ? _continue : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: SubberryColors.accent,
-                    foregroundColor: SubberryColors.ink,
+                    foregroundColor: SubberryColors.paper,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: const Text('Continue'),
@@ -328,7 +328,7 @@ class _DemoPaymentFlowScreenState extends State<DemoPaymentFlowScreen> {
                   onPressed: _processing ? null : _simulatePayment,
                   style: FilledButton.styleFrom(
                     backgroundColor: SubberryColors.accent,
-                    foregroundColor: SubberryColors.ink,
+                    foregroundColor: SubberryColors.paper,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(
@@ -941,7 +941,7 @@ class _DemoSuccessPanel extends StatelessWidget {
             onPressed: onDone,
             style: FilledButton.styleFrom(
               backgroundColor: SubberryColors.accent,
-              foregroundColor: SubberryColors.ink,
+              foregroundColor: SubberryColors.paper,
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
             child: const Text('Done'),

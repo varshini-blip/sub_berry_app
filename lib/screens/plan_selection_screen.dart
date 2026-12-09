@@ -140,7 +140,6 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _checkoutReturnCheck?.cancel();
     if (state != AppLifecycleState.resumed ||
-        plan?.id != businessBasicPlanRecord.id ||
         _pendingSubscriptionId == null ||
         _paymentResult != null) {
       return;
@@ -395,28 +394,6 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
       if (result['active'] == true) {
         _showSuccessfulResult(result['paymentId'] as String? ?? paymentId);
       } else {
-        for (
-          var attempt = 0;
-          mounted && plan?.id == businessBasicPlanRecord.id && attempt < 3;
-          attempt++
-        ) {
-          if (attempt > 0) {
-            await Future<void>.delayed(const Duration(seconds: 2));
-            if (!mounted) return;
-          }
-          final refreshed = await _refreshSubscriptionStatus(subscriptionId);
-          final confirmedPaymentId = refreshed['paymentId'];
-          if (refreshed['active'] == true &&
-              confirmedPaymentId is String &&
-              confirmedPaymentId.isNotEmpty) {
-            _showSuccessfulResult(confirmedPaymentId);
-            return;
-          }
-          if (refreshed['retryable'] == true && refreshed['status'] == 'failed') {
-            _showConfirmedPaymentFailure();
-            return;
-          }
-        }
         _showPendingResult(
           'Razorpay authorization was received, but the backend has not confirmed an active membership yet.',
         );
@@ -997,7 +974,7 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
     widget.onPaymentVerified?.call();
     setState(() {
       _paymentResult = MembershipPaymentResult.successful;
-      _resultMessage = plan?.id == businessBasicPlanRecord.id
+      _resultMessage = plan != null
           ? 'Your subscription to ${business.name} is active.'
           : 'Your membership is active. The payment was confirmed by Subberry’s backend.';
       _paymentReference = paymentId;
@@ -1098,7 +1075,6 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
     }
     if (paymentResult != null && selectedPlan != null) {
       return MembershipPaymentResultScreen(
-        isBasicSubscription: selectedPlan.id == businessBasicPlanRecord.id,
         result: paymentResult,
         businessName: business.name,
         planName: selectedPlan.name,
@@ -1108,7 +1084,7 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
         checkingStatus: _isCheckingStatus,
         canRetry: _canRetryPayment,
         onViewSubscriptions: widget.onViewMySubscriptions,
-        onContinueShopping: selectedPlan.id == businessBasicPlanRecord.id
+        onContinueShopping: selectedPlan.isTestPlan
             ? () => Navigator.of(context).popUntil((route) => route.isFirst)
             : widget.onContinueShopping ??
                   () =>
@@ -1269,8 +1245,8 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen>
                   const SizedBox(height: 12),
                   if (selectedPlan != null)
                     Text(
-                      selectedPlan.id == businessBasicPlanRecord.id
-                          ? 'Pay ₹100 for one month. Renew manually after your subscription expires.'
+                      selectedPlan.isTestPlan
+                          ? 'This test plan does not create a live subscription.'
                           : selectedPlan.period.toLowerCase() == 'monthly' &&
                                 selectedPlan.price == 299
                           ? 'Pay ₹299 for one month. Renew manually after your membership expires.'
@@ -1747,13 +1723,7 @@ class _ConfirmBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 11, 22, 9),
       decoration: BoxDecoration(
         color: SubberryColors.paper,
-        boxShadow: [
-          BoxShadow(
-            color: SubberryColors.ink.withValues(alpha: .07),
-            blurRadius: 18,
-            offset: const Offset(0, -5),
-          ),
-        ],
+        border: const Border(top: BorderSide(color: SubberryColors.line)),
       ),
       child: SafeArea(
         top: false,
@@ -1840,13 +1810,6 @@ class _DemoPurchaseSuccessScreenState extends State<DemoPurchaseSuccessScreen>
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: SubberryColors.selection,
-                    boxShadow: [
-                      BoxShadow(
-                        color: SubberryColors.action.withValues(alpha: .16),
-                        blurRadius: 28,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
                   ),
                   child: const Center(child: BerryMark(size: 68)),
                 ),

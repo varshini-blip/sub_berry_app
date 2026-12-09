@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/mock_data.dart';
 import '../design/subberry_theme.dart';
 import '../models/business_access.dart';
 import '../models/business_kyc.dart';
+import '../models/business_logo.dart';
 import 'business_kyc_screen.dart';
 
 typedef BusinessRegistrationSubmitter =
@@ -13,6 +15,7 @@ typedef BusinessRegistrationSubmitter =
       Map<String, String> values,
       Map<BusinessKycKind, BusinessKycDocument> documents,
       Map<String, String> kycDetails,
+      BusinessLogo? logo,
     );
 
 class BusinessOnboardingScreen extends StatefulWidget {
@@ -31,6 +34,7 @@ class BusinessOnboardingScreen extends StatefulWidget {
     this.openRegistrationForm = false,
     this.username,
     this.editingProfile = false,
+    this.pickLogo = _pickBusinessLogo,
   });
 
   final BusinessWorkspaceResolution resolution;
@@ -46,11 +50,23 @@ class BusinessOnboardingScreen extends StatefulWidget {
   final bool openRegistrationForm;
   final String? username;
   final bool editingProfile;
+  final Future<XFile?> Function() pickLogo;
 
   @override
   State<BusinessOnboardingScreen> createState() =>
       _BusinessOnboardingScreenState();
 }
+
+Future<XFile?> _pickBusinessLogo() => openFile(
+  acceptedTypeGroups: const [
+    XTypeGroup(
+      label: 'Business logo',
+      extensions: ['jpg', 'jpeg', 'png'],
+      mimeTypes: ['image/jpeg', 'image/png'],
+      uniformTypeIdentifiers: ['public.jpeg', 'public.png'],
+    ),
+  ],
+);
 
 class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -68,6 +84,8 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
   bool _saving = false;
   Timer? _approvalTimer;
   bool _checkingStatus = false;
+  BusinessLogo? _logo;
+  String? _logoError;
 
   @override
   void initState() {
@@ -201,7 +219,11 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
     if (_saving || ModalRoute.isCurrentOf(context) == false) return;
     FocusScope.of(context).unfocus();
     final invalidFields = _formKey.currentState!.validateGranularly();
-    if (invalidFields.isNotEmpty) {
+    if (invalidFields.isNotEmpty || (_logoRequired && _logo == null)) {
+      if (_logoRequired && _logo == null) {
+        setState(() => _logoError = 'Choose a business logo to continue.');
+      }
+      if (invalidFields.isEmpty) return;
       final firstInvalid = invalidFields.first;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !firstInvalid.mounted) return;
@@ -280,7 +302,7 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
                 'mobile': values['businessPhone']!,
               },
               onSubmit: (documents, details) =>
-                  widget.onSubmit(values, documents, details),
+                  widget.onSubmit(values, documents, details, _logo),
             ),
           ),
         );
@@ -482,6 +504,8 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
               validator: (value) => value == null ? 'Select a category.' : null,
             ),
             const SizedBox(height: 14),
+            _logoPicker(),
+            const SizedBox(height: 14),
             _textField(
               controller: _pan,
               label: 'PAN',
@@ -587,6 +611,10 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'This field is required.' : null;
 
+  // The secure, production registration path saves a draft before the KYC
+  // screen. Lightweight test and preview gateways do not persist registrations.
+  bool get _logoRequired => !widget.editingProfile && widget.onSaveDetails != null;
+
   InputDecoration _decoration(String label) => InputDecoration(
     labelText: label,
     labelStyle: const TextStyle(fontSize: 14),
@@ -607,4 +635,67 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
     validator: validator,
     decoration: _decoration(label).copyWith(helperText: helperText),
   );
+
+  Future<void> _pickLogo() async {
+    if (_saving) return;
+    setState(() => _logoError = null);
+    try {
+      final file = await widget.pickLogo();
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.length > BusinessLogo.maxBytes) {
+        throw const FormatException('Logo images must be 2 MB or smaller.');
+      }
+      if (!mounted) return;
+      setState(() => _logo = BusinessLogo(name: file.name, bytes: bytes));
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _logoError = error.message);
+    } on Object {
+      if (mounted) {
+        setState(() => _logoError = 'Could not read this logo image.');
+      }
+    }
+  }
+
+  Widget _logoPicker() {
+    final currentUrl = _field(_resolution.business, 'imageUrl');
+    final hasCurrentLogo = currentUrl.isNotEmpty;
+    final label = widget.editingProfile
+        ? 'Business logo ${hasCurrentLogo ? '(replace optional)' : '(optional)'}'
+        : _logoRequired
+        ? 'Business logo (required)'
+        : 'Business logo';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: _saving ? null : _pickLogo,
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(_logo == null ? 'Choose logo image' : 'Change logo image'),
+        ),
+        if (_logo != null) ...[
+          const SizedBox(height: 5),
+          Text(
+            _logo!.name,
+            style: const TextStyle(color: SubberryColors.muted, fontSize: 12),
+          ),
+        ] else if (hasCurrentLogo) ...[
+          const SizedBox(height: 5),
+          const Text(
+            'Your current logo will be kept.',
+            style: TextStyle(color: SubberryColors.muted, fontSize: 12),
+          ),
+        ],
+        if (_logoError != null) ...[
+          const SizedBox(height: 5),
+          Text(
+            _logoError!,
+            style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+          ),
+        ],
+      ],
+    );
+  }
 }

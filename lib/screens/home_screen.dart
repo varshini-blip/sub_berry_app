@@ -657,6 +657,12 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return;
     }
+    final openPlans = widget.onBusinessBag;
+    if (openPlans != null) openPlans(business);
+    return;
+
+    /* Retired legacy global subscription cart flow.
+       This remains commented while the old source is removed in a follow-up.
     final data = businessBasicPlanRecord.data;
     final cart = CustomerCartService.instance;
     final item = CustomerCartItem(
@@ -735,6 +741,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
+  }
+
+  */
   }
 
   Widget _loadingFeed() => const SliverToBoxAdapter(

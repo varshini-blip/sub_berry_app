@@ -26,6 +26,7 @@ import 'screens/search_screen.dart';
 import 'screens/welcome_screens.dart';
 import 'models/business_access.dart';
 import 'models/business_kyc.dart';
+import 'models/business_logo.dart';
 import 'services/auth_service.dart';
 import 'services/customer_cart_service.dart';
 import 'services/customer_notification_service.dart';
@@ -248,6 +249,7 @@ class _AppFlowState extends State<AppFlow> {
     Map<String, String> values,
     Map<BusinessKycKind, BusinessKycDocument> documents,
     Map<String, String> kycDetails,
+    BusinessLogo? logo,
   ) async {
     final gateway = switch (widget.authService) {
       BusinessWorkspaceGateway value => value,
@@ -268,6 +270,7 @@ class _AppFlowState extends State<AppFlow> {
       gstin: values['gstin'],
       documents: documents,
       kycDetails: kycDetails,
+      logo: logo,
     );
     if (mounted) {
       setState(() => _businessWorkspaceResolution = resolution);
@@ -336,6 +339,7 @@ class _AppFlowState extends State<AppFlow> {
                 'contactEmail',
                 'phone',
                 'address',
+                'imageUrl',
               ])
                 if (profile[key] case final String value) key: value,
             },
@@ -351,7 +355,7 @@ class _AppFlowState extends State<AppFlow> {
                   kind: kind,
                 )
               : null,
-          onSubmit: (values, documents, details) =>
+          onSubmit: (values, documents, details, logo) =>
               gateway.submitBusinessRegistration(
                 businessName: values['businessName']!,
                 category: values['category']!,
@@ -365,6 +369,7 @@ class _AppFlowState extends State<AppFlow> {
                 gstin: values['gstin'],
                 documents: documents,
                 kycDetails: details,
+                logo: logo,
                 profileUpdate: true,
               ),
         );
@@ -857,7 +862,6 @@ class _AppFlowState extends State<AppFlow> {
         builder: (context) => BusinessDetailsScreen(
           business: business,
           planRecordsStreamBuilder: _watchCustomerBusinessPlans,
-          showBusinessBasicSubscription: true,
           scrollToMembershipPlans: showMembershipPlans,
           customerId: _isGuestSession ? null : widget.authService.userId,
           customerSubscriptionsStreamBuilder:
@@ -869,11 +873,7 @@ class _AppFlowState extends State<AppFlow> {
               MaterialPageRoute<void>(
                 builder: (checkoutContext) => MembershipCheckoutScreen(
                   items: CustomerCartService.instance.items
-                      .where(
-                        (item) =>
-                            item.businessId == business.id &&
-                            item.planId == businessBasicPlanRecord.id,
-                      )
+                      .where((item) => item.businessId == business.id)
                       .toList(growable: false),
                   planRecordsStreamBuilder: _watchCustomerBusinessPlans,
                   onPayRealItem: (item, selection) => startCartPayment(
@@ -903,18 +903,9 @@ class _AppFlowState extends State<AppFlow> {
   ) {
     final repository = _customerRepository;
     if (repository is! FirestoreRepository) {
-      return Stream.value(const [businessBasicPlanRecord]);
+      return Stream.value(const []);
     }
-    return repository
-        .watchBusinessPlans(businessId)
-        .map(
-          (records) => [
-            businessBasicPlanRecord,
-            ...records.where(
-              (record) => record.id != businessBasicPlanRecord.id,
-            ),
-          ],
-        );
+    return repository.watchBusinessPlans(businessId);
   }
 
   Future<void> _openEditProfile() async {
@@ -1033,8 +1024,6 @@ class _AppFlowState extends State<AppFlow> {
         _openMembership();
       case CustomerQuickLink.discounts:
         _openDiscounts();
-      case CustomerQuickLink.basicSubscription:
-        _openDiscounts();
     }
   }
 
@@ -1050,10 +1039,7 @@ class _AppFlowState extends State<AppFlow> {
     );
   }
 
-  void _openDiscounts({
-    bool autoStartSubscription = false,
-    Business? business,
-  }) {
+  void _openDiscounts({Business? business}) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CustomerDiscountsScreen(
@@ -1066,7 +1052,6 @@ class _AppFlowState extends State<AppFlow> {
           customerPhone: _isGuestSession
               ? null
               : widget.authService.phoneNumber,
-          autoStartSubscription: autoStartSubscription,
           isBusinessAccount: _isBusinessAccount,
           onSignInRequired: () {
             Navigator.of(context).pop();
@@ -1093,7 +1078,8 @@ class _AppFlowState extends State<AppFlow> {
         onSearch: _openSearch,
         onCategorySelected: (category) => _openSearch(category),
         onCart: _openCart,
-        onBusinessBag: _openCart,
+        onBusinessBag: (business) =>
+            _openBusiness(business, showMembershipPlans: true),
         onBusinessDiscounts: (business) => _openDiscounts(business: business),
         onNotifications: _openNotifications,
         onProfile: () => setState(() => _recordCustomerTab(4)),
@@ -1333,12 +1319,25 @@ class _AppFlowState extends State<AppFlow> {
           ),
           _AppStage.customer => Scaffold(
             key: const ValueKey('customer'),
-            body: _CustomerTabs(
-              key: ValueKey(_isGuestSession ? null : widget.authService.userId),
-              index: _selectedTab,
-              customerId: _isGuestSession ? null : widget.authService.userId,
-              repository: _customerRepository,
-              buildTab: _customerPage,
+            extendBody: true,
+            body: Padding(
+              padding: const EdgeInsets.only(
+                bottom: SubberryStyles.floatingNavigationClearance,
+              ),
+              child: _CustomerTabs(
+                key: ValueKey(
+                  _isGuestSession ? null : widget.authService.userId,
+                ),
+                index: _selectedTab,
+                customerId: _isGuestSession ? null : widget.authService.userId,
+                repository: _customerRepository,
+                buildTab: _customerPage,
+                onTabChanged: (index) {
+                  if (index == _selectedTab) return;
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  setState(() => _recordCustomerTab(index));
+                },
+              ),
             ),
             bottomNavigationBar: SubberryNavigationBar(
               selectedIndex: _selectedTab,
@@ -1378,12 +1377,14 @@ class _CustomerTabs extends StatefulWidget {
     required this.customerId,
     required this.repository,
     required this.buildTab,
+    required this.onTabChanged,
   });
 
   final int index;
   final String? customerId;
   final CustomerDataRepository repository;
   final Widget Function(int, _CustomerTabsState) buildTab;
+  final ValueChanged<int> onTabChanged;
 
   @override
   State<_CustomerTabs> createState() => _CustomerTabsState();
@@ -1392,6 +1393,7 @@ class _CustomerTabs extends StatefulWidget {
 class _CustomerTabsState extends State<_CustomerTabs> {
   static const _tabCount = 5;
   final _scrollControllers = <int, ScrollController>{};
+  late final PageController _pageController;
   late Stream<List<Business>> businesses;
   late Stream<List<Business>> trending;
   late Stream<List<Business>> search;
@@ -1400,6 +1402,10 @@ class _CustomerTabsState extends State<_CustomerTabs> {
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: widget.index);
+    for (var index = 0; index < _tabCount; index++) {
+      _scrollControllers[index] = ScrollController();
+    }
     _loadStreams();
   }
 
@@ -1410,28 +1416,39 @@ class _CustomerTabsState extends State<_CustomerTabs> {
         oldWidget.customerId != widget.customerId) {
       _loadStreams();
     }
+    if (oldWidget.index != widget.index && _pageController.hasClients) {
+      final currentPage = _pageController.page?.round();
+      if (currentPage != widget.index) {
+        _pageController.animateToPage(
+          widget.index,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    }
   }
 
   void _loadStreams() {
-    businesses = widget.repository.watchPublishedBusinesses();
-    trending = widget.repository.watchTrendingBusinesses();
-    search = widget.repository.watchPublishedBusinesses();
+    businesses = widget.repository.watchPublishedBusinesses().asBroadcastStream();
+    trending = widget.repository.watchTrendingBusinesses().asBroadcastStream();
+    search = widget.repository.watchPublishedBusinesses().asBroadcastStream();
     final uid = widget.customerId;
     memberships = uid == null
         ? null
-        : widget.repository.watchCustomerSubscriptions(uid);
+        : widget.repository.watchCustomerSubscriptions(uid).asBroadcastStream();
   }
 
   void retryBusinesses() => setState(() {
-    businesses = widget.repository.watchPublishedBusinesses();
+    businesses = widget.repository.watchPublishedBusinesses().asBroadcastStream();
   });
 
   void retryTrending() => setState(() {
-    trending = widget.repository.watchTrendingBusinesses();
+    trending = widget.repository.watchTrendingBusinesses().asBroadcastStream();
   });
 
   @override
   void dispose() {
+    _pageController.dispose();
     for (final controller in _scrollControllers.values) {
       controller.dispose();
     }
@@ -1440,11 +1457,12 @@ class _CustomerTabsState extends State<_CustomerTabs> {
 
   @override
   Widget build(BuildContext context) {
-    _scrollControllers.putIfAbsent(widget.index, ScrollController.new);
-    return IndexedStack(
-      index: widget.index,
-      sizing: StackFit.expand,
-      children: List.generate(_tabCount, (index) {
+    return PageView.builder(
+      controller: _pageController,
+      itemCount: _tabCount,
+      onPageChanged: widget.onTabChanged,
+      physics: const BouncingScrollPhysics(),
+      itemBuilder: (context, index) {
         final controller = _scrollControllers[index];
         if (controller == null) return const SizedBox.shrink();
         final active = index == widget.index;
@@ -1458,7 +1476,7 @@ class _CustomerTabsState extends State<_CustomerTabs> {
             ),
           ),
         );
-      }),
+      },
     );
   }
 }

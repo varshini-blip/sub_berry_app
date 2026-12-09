@@ -11,6 +11,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../models/business_application.dart';
 import '../models/business_access.dart';
 import '../models/business_kyc.dart';
+import '../models/business_logo.dart';
 
 enum AuthenticationMethod { email, google, apple, other }
 
@@ -72,6 +73,7 @@ abstract interface class BusinessWorkspaceGateway {
     required String operatingAddress,
     required Map<BusinessKycKind, BusinessKycDocument> documents,
     required Map<String, String> kycDetails,
+    BusinessLogo? logo,
     String? gstin,
     bool profileUpdate = false,
   });
@@ -193,6 +195,7 @@ class FirebaseAuthService
     required String operatingAddress,
     required Map<BusinessKycKind, BusinessKycDocument> documents,
     required Map<String, String> kycDetails,
+    BusinessLogo? logo,
     String? gstin,
     bool profileUpdate = false,
   }) async {
@@ -215,6 +218,11 @@ class FirebaseAuthService
         'registeredAddress': registeredAddress.trim(),
         'operatingAddress': operatingAddress.trim(),
         'gstin': gstin?.trim() ?? '',
+        if (logo != null)
+          'logo': {
+            'name': logo.name,
+            'bytes': base64Encode(logo.bytes),
+          },
         if (profileUpdate) 'profileUpdate': true,
         'kycDetails': kycDetails,
         'kycDocuments': {
